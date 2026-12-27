@@ -105,7 +105,7 @@ function App() {
             <span>Sun {illumination.sun_altitude.toFixed(1)}°</span>
             {phase !== "night" && <span className="visibility-note">Objects plotted for reference; visibility is reduced.</span>}
           </div>}
-          <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, width: `min(100%, ${aspect * 560}px)` }} aria-label="Projected celestial object positions in your window">
+          <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }} aria-label="Projected celestial object positions in your window">
             <div className="crosshair" aria-hidden="true" />
             {horizon >= 0 && horizon <= 1 && <div className="horizon" style={{ top: (horizon * 100) + "%" }}><span>Ideal horizon</span></div>}
             {showConstellations && <ConstellationLayer patterns={patterns} selectedId={selectedPatternId} onSelect={selectPattern} />}
