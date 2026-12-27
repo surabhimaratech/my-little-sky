@@ -136,6 +136,30 @@ def test_solar_illumination(client, sky):
         assert result["stars"]
 
 
+def test_constellation_anchor_positions(client, sky):
+    from constellations import ANCHOR_IDS
+
+    anchors = by_id(sky["constellation_anchors"])
+    assert set(anchors) == set(ANCHOR_IDS)
+    assert len(sky["constellations"]) == 8
+    assert all(-90 <= s["altitude"] <= 90 for s in anchors.values())
+    assert all(0 <= s["azimuth"] < 360 for s in anchors.values())
+    assert any(s["altitude"] < 0 for s in anchors.values())
+    assert anchors[79822]["magnitude"] > 4.5  # faint Little Dipper anchor
+    assert 79822 not in by_id(sky["stars"])
+    assert anchors[27989]["altitude"] == pytest.approx(by_id(sky["stars"])[27989]["altitude"], abs=1e-9)
+    assert anchors[27989]["azimuth"] == pytest.approx(by_id(sky["stars"])[27989]["azimuth"], abs=1e-9)
+    for pattern in sky["constellations"]:
+        assert all(a in anchors and b in anchors for a, b in pattern["edges"])
+
+    dim = client.get("/api/sky", params={
+        "timestamp": FIXED_TIME, "limiting_magnitude": -3,
+    }).json()
+    assert not dim["stars"]
+    assert dim["constellation_anchors"] == sky["constellation_anchors"]
+    assert dim["constellations"] == sky["constellations"]
+
+
 def test_fixed_time_determinism(client, sky):
     repeated = client.get("/api/sky", params={"timestamp": FIXED_TIME}).json()
     assert repeated == sky

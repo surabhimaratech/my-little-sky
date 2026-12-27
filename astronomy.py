@@ -7,6 +7,8 @@ from skyfield.api import Loader, Star, wgs84
 from skyfield.data import hipparcos
 from skyfield.named_stars import named_star_dict
 
+from constellations import ANCHOR_IDS, ANCHOR_NAMES
+
 DEFAULT_LATITUDE = 37.59
 DEFAULT_LONGITUDE = -122.02
 DEFAULT_LIMITING_MAGNITUDE = 4.5
@@ -73,6 +75,9 @@ class SkyCalculator:
         self.catalog = catalog.dropna(
             subset=["ra_hours", "dec_degrees", "magnitude"]
         )
+        # All constellation anchors are retained, irrespective of magnitude
+        # or horizon. The frontend clips the edges against its window.
+        self.constellation_catalog = self.catalog.loc[list(ANCHOR_IDS)]
 
     def observer_at(self, timestamp: datetime, latitude: float, longitude: float):
         time = self.timescale.from_datetime(timestamp)
@@ -132,3 +137,22 @@ class SkyCalculator:
         altitude, _, _ = observer.observe(self.ephemeris["sun"]).apparent().altaz()
         sun_altitude = float(altitude.degrees)
         return {"sun_altitude": sun_altitude, "phase": sky_phase(sun_altitude)}
+
+
+    def constellation_anchors(self, timestamp: datetime, latitude: float, longitude: float) -> list[dict]:
+        """Calculate all curated star anchors, even those below the horizon."""
+        observer = self.observer_at(timestamp, latitude, longitude)
+        candidates = self.constellation_catalog
+        altitude, azimuth, _ = observer.observe(Star.from_dataframe(candidates)).apparent().altaz()
+        return [
+            {
+                "catalog_id": int(hip),
+                "name": STAR_NAMES.get(int(hip)) or ANCHOR_NAMES.get(int(hip)),
+                "altitude": float(alt),
+                "azimuth": float(az),
+                "magnitude": float(mag),
+            }
+            for hip, alt, az, mag in zip(
+                candidates.index, altitude.degrees, azimuth.degrees, candidates.magnitude
+            )
+        ]

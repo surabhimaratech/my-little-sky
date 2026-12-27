@@ -10,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime
 from skyfield.errors import EphemerisRangeError
 
+from constellations import PATTERNS, pattern_edges
+
 from astronomy import (
     DEFAULT_LATITUDE,
     DEFAULT_LIMITING_MAGNITUDE,
@@ -59,6 +61,7 @@ def get_sky(
         stars = calculator.stars(observed_at, latitude, longitude, limiting_magnitude)
         solar_system = calculator.solar_system(observed_at, latitude, longitude)
         illumination = calculator.illumination(observed_at, latitude, longitude)
+        anchors = calculator.constellation_anchors(observed_at, latitude, longitude)
     except EphemerisRangeError as exc:
         raise HTTPException(
             status_code=422,
@@ -71,4 +74,14 @@ def get_sky(
         "stars": stars,
         "solar_system": solar_system,
         "illumination": illumination,
+        "constellation_anchors": anchors,
+        "constellations": [
+            {
+                "id": pattern["id"],
+                "name": pattern["name"],
+                "description": pattern["description"],
+                "edges": pattern_edges(pattern),
+            }
+            for pattern in PATTERNS
+        ],
     }
