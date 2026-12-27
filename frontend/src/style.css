@@ -59,3 +59,12 @@ button.constellation-label:hover{border-color:#a9c3e6;background:#1f3552}
 .member small{display:block;font-size:10px;color:#8396b2;margin-top:3px}
 .member>span:last-child{color:#8192aa;font-size:10px;white-space:nowrap}
 .member>span.member-in-view{color:#a1d9bf}
+
+/* Fullscreen keeps the original projected aspect ratio, with space for exit. */
+.sky-stage{position:relative}
+.sky-window{touch-action:manipulation}
+.fullscreen-toggle{position:absolute;top:10px;right:10px;z-index:5;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #52617a;border-radius:8px;background:#090e1cec;color:var(--moonlight);font-size:12px}
+.fullscreen-toggle span{font-size:16px;line-height:1}
+.fullscreen-toggle:hover{border-color:var(--gold);color:var(--gold)}
+.sky-stage.is-fullscreen{position:fixed;inset:0;z-index:1000;width:100%;height:100%;height:100dvh;background:var(--midnight);display:grid;place-items:center;padding:52px 12px 12px}
+.sky-stage.is-fullscreen .sky-window{width:min(100%, calc(var(--sky-aspect) * (100vh - 64px)));width:min(100%, calc(var(--sky-aspect) * (100dvh - 64px)));border-radius:8px;box-shadow:none}

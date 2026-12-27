@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { projectObjects, prominentLabels, projectConstellations, horizonY, compass } from "./projection.js";
+import { isDoubleTap } from "./fullscreen.js";
 import ConstellationLayer from "./ConstellationLayer.jsx";
 import "./style.css";
 
@@ -40,6 +41,71 @@ function App() {
   const [selectedKey, setSelectedKey] = useState(null);
   const [showConstellations, setShowConstellations] = useState(true);
   const [selectedPatternId, setSelectedPatternId] = useState(null);
+  const skyStage = useRef(null);
+  const lastTap = useRef(null);
+  const touchStart = useRef(null);
+  const lastTouchTime = useRef(-Infinity);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const fullscreen = nativeFullscreen || expanded;
+
+  useEffect(() => {
+    const sync = () => setNativeFullscreen(document.fullscreenElement === skyStage.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const escape = event => { if (event.key === "Escape") setExpanded(false); };
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+
+  async function toggleFullscreen() {
+    if (expanded) {
+      setExpanded(false);
+    } else if (document.fullscreenElement === skyStage.current) {
+      await document.exitFullscreen();
+    } else {
+      try {
+        if (!skyStage.current?.requestFullscreen) throw new Error("Fullscreen unavailable");
+        await skyStage.current.requestFullscreen();
+      } catch {
+        // Some mobile browsers cannot fullscreen an arbitrary element.
+        setExpanded(true);
+      }
+    }
+  }
+
+  function handleTouchStart(event) {
+    if (event.pointerType !== "touch" || !event.isPrimary) return;
+    touchStart.current = event.target.closest("button") ? null :
+      { x: event.clientX, y: event.clientY };
+  }
+
+  function handleTouchEnd(event) {
+    if (event.pointerType !== "touch" || !event.isPrimary) return;
+    lastTouchTime.current = event.timeStamp;
+    const start = touchStart.current;
+    touchStart.current = null;
+    const tap = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+    if (!start || event.target.closest("button") || Math.hypot(tap.x - start.x, tap.y - start.y) > 20) {
+      lastTap.current = null;
+      return;
+    }
+    if (isDoubleTap(lastTap.current, tap)) {
+      lastTap.current = null;
+      toggleFullscreen();
+    } else {
+      lastTap.current = tap;
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,24 +171,37 @@ function App() {
             <span>Sun {illumination.sun_altitude.toFixed(1)}°</span>
             {phase !== "night" && <span className="visibility-note">Objects plotted for reference; visibility is reduced.</span>}
           </div>}
-          <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }} aria-label="Projected celestial object positions in your window">
-            <div className="crosshair" aria-hidden="true" />
-            {horizon >= 0 && horizon <= 1 && <div className="horizon" style={{ top: (horizon * 100) + "%" }}><span>Ideal horizon</span></div>}
-            {showConstellations && <ConstellationLayer patterns={patterns} selectedId={selectedPatternId} onSelect={selectPattern} />}
-            {objects.map(object => {
-              const isStar = object.type === "star";
-              const radius = isStar ? Math.max(1, Math.min(4, 3.2 - 0.48 * object.magnitude)) : object.type === "moon" ? 6 : 4;
-              const label = labels.has(object.key);
-              return <button key={object.key} className={`star object-${object.type} ${selectedKey === object.key ? "selected" : ""}`}
-                aria-label={`${objectName(object)}, ${typeLabel(object.type)}${isStar ? `, magnitude ${object.magnitude}` : ""}`}
-                title={objectName(object)}
-                style={{ left: (object.x * 100) + "%", top: (object.y * 100) + "%", "--dot": radius * 2 + "px" }}
-                onClick={() => { setSelectedKey(object.key); setSelectedPatternId(null); }}>
-                {label && <span className={`object-label ${object.x > 0.72 ? "label-left" : ""}`}>{object.name}</span>}
-              </button>;
-            })}
-            {!objects.length && !(showConstellations && visiblePatterns.length) && <div className="empty">{loading && !data ? "Calculating your sky…" : error && !data ? "No observation available" : "No objects in this window"}</div>}
-            <div className="view-size">{view.horizontalFov}° × {view.verticalFov}°</div>
+          <div ref={skyStage} className={`sky-stage ${fullscreen ? "is-fullscreen" : ""}`}>
+            <button type="button" className="fullscreen-toggle" onClick={toggleFullscreen}
+              aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (double-click or double-tap the sky)"}>
+              <span aria-hidden="true">{fullscreen ? "↙" : "⛶"}</span> {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            </button>
+            <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }}
+              aria-label="Projected celestial object positions in your window"
+              onDoubleClick={event => {
+                if (!event.target.closest("button") && event.timeStamp - lastTouchTime.current > 700) toggleFullscreen();
+              }}
+              onPointerDown={handleTouchStart} onPointerUp={handleTouchEnd}
+              onPointerCancel={() => { touchStart.current = null; lastTap.current = null; }}>
+              <div className="crosshair" aria-hidden="true" />
+              {horizon >= 0 && horizon <= 1 && <div className="horizon" style={{ top: (horizon * 100) + "%" }}><span>Ideal horizon</span></div>}
+              {showConstellations && <ConstellationLayer patterns={patterns} selectedId={selectedPatternId} onSelect={selectPattern} />}
+              {objects.map(object => {
+                const isStar = object.type === "star";
+                const radius = isStar ? Math.max(1, Math.min(4, 3.2 - 0.48 * object.magnitude)) : object.type === "moon" ? 6 : 4;
+                const label = labels.has(object.key);
+                return <button key={object.key} className={`star object-${object.type} ${selectedKey === object.key ? "selected" : ""}`}
+                  aria-label={`${objectName(object)}, ${typeLabel(object.type)}${isStar ? `, magnitude ${object.magnitude}` : ""}`}
+                  title={objectName(object)}
+                  style={{ left: (object.x * 100) + "%", top: (object.y * 100) + "%", "--dot": radius * 2 + "px" }}
+                  onClick={() => { setSelectedKey(object.key); setSelectedPatternId(null); }}>
+                  {label && <span className={`object-label ${object.x > 0.72 ? "label-left" : ""}`}>{object.name}</span>}
+                </button>;
+              })}
+              {!objects.length && !(showConstellations && visiblePatterns.length) && <div className="empty">{loading && !data ? "Calculating your sky…" : error && !data ? "No observation available" : "No objects in this window"}</div>}
+              <div className="view-size">{view.horizontalFov}° × {view.verticalFov}°</div>
+            </div>
           </div>
           <div className="sky-footer">
             <div><strong>{data ? starsInView : "—"}</strong> stars in view <span>· {data ? bodiesInView : "—"} planets or Moon · {data ? data.stars.length : "—"} stars above horizon</span></div>

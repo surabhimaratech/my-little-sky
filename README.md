@@ -110,6 +110,8 @@ The frontend uses the unmodified altitude and azimuth from the API. Each star is
 
 The default direction (west, 270°), elevation (25°), and field of view (90° × 55°) are illustrative, not measurements of your real window. Set these controls to your actual window. Star dots represent brightness approximately, not physical angular sizes. The frontend uses the same projection for planets and the Moon, and distinguishes them with schematic markers (not actual size or lunar phase). Select any object for its coordinates. Common star names come from Skyfield's bundled `named_stars` dictionary, with preferred aliases for duplicate HIP entries. Labels prioritize planets and the Moon, followed by a limited set of prominent named stars, avoiding nearby label collisions. Other stars remain identifiable by catalog ID. No lunar phase calculations yet.
 
+Double-click or double-tap an empty area of the sky to enter or exit fullscreen. The Fullscreen button offers the same action, and Escape exits. The view keeps its original aspect ratio (with empty margins when necessary) so the star geometry and field of view remain unchanged. Browsers without element-level fullscreen use a viewport-filling view instead.
+
 ## Constellation overlay
 
 Eight hand-authored, simplified figures: Orion, Cassiopeia, Ursa Major
