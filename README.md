@@ -2,6 +2,9 @@
 
 Milestone 1 computes real star positions. Milestone 2 adds a small React sky view through an adjustable rectangular window. Milestone 3 identifies common stars, the Moon and five naked-eye planets, and adds solar-altitude illumination. Milestone 4 overlays eight recognizable constellation figures. No database or external API calls per sky request.
 
+See [ROADMAP.md](ROADMAP.md) for milestone status and proposed next steps,
+and [AGENTS.md](AGENTS.md) for the coding and testing workflow.
+
 ## Run locally
 
 Use Python 3.10+ (tested on Python 3.12) and Node.js 20.19+ or 22.12+ (tested on Node 24). From the project directory on macOS or Linux:
