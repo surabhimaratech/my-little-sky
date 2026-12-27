@@ -120,3 +120,8 @@ button.profile-anchor:hover{border-color:var(--gold);background:#1c2839}
   .exploration-toggle,.fullscreen-toggle{min-height:40px}
   .sky-header{gap:8px}
 }
+
+/* Native page scrolling remains available until exploration is enabled. */
+.sky-window{cursor:grab;user-select:none}
+.sky-window.exploring{touch-action:none;overscroll-behavior:contain}
+.sky-window.is-dragging,.sky-window.is-dragging *{cursor:grabbing}

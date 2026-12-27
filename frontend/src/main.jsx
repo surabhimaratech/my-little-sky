@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { projectObjects, prominentLabels, projectConstellations, horizonY, compass } from "./projection.js";
-import { isDoubleTap } from "./fullscreen.js";
+import useSkyNavigation from "./useSkyNavigation.js";
 import { shiftView, displayedAzimuth } from "./exploration.js";
 import ConstellationLayer from "./ConstellationLayer.jsx";
 import { ConstellationProfile, ObjectProfile } from "./CelestialProfile.jsx";
@@ -50,9 +50,6 @@ function App() {
   const skyWindow = useRef(null);
   const profileTitle = useRef(null);
   const selectionTrigger = useRef(null);
-  const lastTap = useRef(null);
-  const touchStart = useRef(null);
-  const lastTouchTime = useRef(-Infinity);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const fullscreen = nativeFullscreen || expanded;
@@ -88,30 +85,6 @@ function App() {
         // Some mobile browsers cannot fullscreen an arbitrary element.
         setExpanded(true);
       }
-    }
-  }
-
-  function handleTouchStart(event) {
-    if (event.pointerType !== "touch" || !event.isPrimary) return;
-    touchStart.current = event.target.closest("button") ? null :
-      { x: event.clientX, y: event.clientY };
-  }
-
-  function handleTouchEnd(event) {
-    if (event.pointerType !== "touch" || !event.isPrimary) return;
-    lastTouchTime.current = event.timeStamp;
-    const start = touchStart.current;
-    touchStart.current = null;
-    const tap = { x: event.clientX, y: event.clientY, time: event.timeStamp };
-    if (!start || event.target.closest("button") || Math.hypot(tap.x - start.x, tap.y - start.y) > 20) {
-      lastTap.current = null;
-      return;
-    }
-    if (isDoubleTap(lastTap.current, tap)) {
-      lastTap.current = null;
-      toggleFullscreen();
-    } else {
-      lastTap.current = tap;
     }
   }
 
@@ -195,11 +168,12 @@ function App() {
     setSelectedKey(null);
     setSelectedPatternId(null);
   }
-  function pan(azimuthDelta, altitudeDelta) {
+  const pan = useCallback((azimuthDelta, altitudeDelta) => {
     setExploreView(current => shiftView(current ?? windowView, azimuthDelta, altitudeDelta));
     setSelectedKey(null);
     setSelectedPatternId(null);
-  }
+  }, [windowView]);
+  const navigation = useSkyNavigation({ skyWindow, exploring, view, pan, toggleFullscreen });
   function handleSkyKey(event) {
     if (event.target !== event.currentTarget) return;
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
@@ -255,7 +229,7 @@ function App() {
           <div className="sky-header">
             <div><p className="eyebrow">{exploring ? "Exploring sky" : "Your window"}</p>
               <h2>{compass(view.azimuth)} · {displayedAzimuth(view.azimuth)}°</h2>
-              {exploring && <p className="explore-position">{Math.round(view.altitude)}° up · Window: {compass(windowView.azimuth)} {windowView.azimuth}°, {windowView.altitude}° up</p>}
+              {exploring && <p className="explore-position">{Math.round(view.altitude)}° up · Window: {compass(windowView.azimuth)} {windowView.azimuth}°, {windowView.altitude}° up<br />Drag, swipe, scroll or use arrow keys to look around.</p>}
             </div>
             <span className="status"><i className={live && !error ? "live" : ""} />{error ? "Connection issue" : live ? "Live sky" : "Fixed time"}</span>
           </div>
@@ -268,20 +242,16 @@ function App() {
           </div>}
           <div ref={skyStage} className={`sky-stage ${fullscreen ? "is-fullscreen" : ""}`}>
             <button type="button" className="exploration-toggle" aria-pressed={exploring}
+              title={exploring ? "Restore your calibrated window" : "Enable swipe and trackpad panning"}
               onClick={toggleExploration}>{exploring ? "Return to my window" : "Explore sky"}</button>
             <button type="button" className="fullscreen-toggle" onClick={toggleFullscreen}
               aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (double-click or double-tap the sky)"}>
               <span aria-hidden="true">{fullscreen ? "↙" : "⛶"}</span> {fullscreen ? "Exit fullscreen" : "Fullscreen"}
             </button>
-            <div ref={skyWindow} className={`sky-window ${phase || ""} ${exploring ? "exploring" : ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }}
-              role="region" tabIndex={0} aria-label={exploring ? "Exploring the sky. Use arrow keys to look around." : "Sky in your window. Use arrow keys to explore."}
-              onKeyDown={handleSkyKey}
-              onDoubleClick={event => {
-                if (!event.target.closest("button") && event.timeStamp - lastTouchTime.current > 700) toggleFullscreen();
-              }}
-              onPointerDown={handleTouchStart} onPointerUp={handleTouchEnd}
-              onPointerCancel={() => { touchStart.current = null; lastTap.current = null; }}>
+            <div ref={skyWindow} className={`sky-window ${phase || ""} ${exploring ? "exploring" : ""} ${navigation.dragging ? "is-dragging" : ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }}
+              role="region" tabIndex={0} aria-label={exploring ? "Exploring the sky. Drag, swipe, scroll or use arrow keys to look around." : "Sky in your window. Drag or use arrow keys to explore."}
+              onKeyDown={handleSkyKey} {...navigation.handlers}>
               <div className="crosshair" aria-hidden="true" />
               {horizon >= 0 && horizon <= 1 && <div className="horizon" style={{ top: (horizon * 100) + "%" }}><span>Ideal horizon</span></div>}
               {showConstellations && <ConstellationLayer patterns={patterns} selectedId={selectedPatternId} onSelect={selectPattern} />}
