@@ -1,9 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { projectStar, horizonY, compass } from "./projection.js";
+import { projectObjects, prominentLabels, horizonY, compass } from "./projection.js";
 import "./style.css";
 
 const observerZone = "America/Los_Angeles";
+const phaseLabels = {
+  daylight: "Daylight", civil_twilight: "Civil twilight",
+  nautical_twilight: "Nautical twilight", astronomical_twilight: "Astronomical twilight",
+  night: "Night",
+};
+const objectName = object => object.name || `HIP ${object.catalog_id}`;
+const typeLabel = type => ({ star: "Star", planet: "Planet", moon: "Moon" })[type];
 const initialView = { azimuth: 270, altitude: 25, horizontalFov: 90, verticalFov: 55 };
 const localInputTime = () => {
   const now = new Date();
@@ -29,7 +36,7 @@ function App() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedKey, setSelectedKey] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,8 +61,13 @@ function App() {
     return () => { controller.abort(); if (timer !== null) clearInterval(timer); };
   }, [live, localTime, limit]);
 
-  const stars = useMemo(() => (data?.stars ?? []).map(star => projectStar(star, view)).filter(Boolean), [data, view]);
-  const selected = stars.find(star => star.catalog_id === selectedId);
+  const objects = useMemo(() => projectObjects(data, view), [data, view]);
+  const labels = useMemo(() => prominentLabels(objects), [objects]);
+  const starsInView = objects.filter(object => object.type === "star").length;
+  const bodiesInView = objects.length - starsInView;
+  const selected = objects.find(object => object.key === selectedKey);
+  const illumination = data?.illumination;
+  const phase = illumination?.phase;
   const horizon = horizonY(view);
   const aspect = Math.tan(view.horizontalFov * Math.PI / 360) / Math.tan(view.verticalFov * Math.PI / 360);
   const update = (key, value) => setView(v => ({ ...v, [key]: value }));
@@ -77,32 +89,43 @@ function App() {
             <span className="status"><i className={live && !error ? "live" : ""} />{error ? "Connection issue" : live ? "Live sky" : "Fixed time"}</span>
           </div>
           {error && <div className="error" role="alert">{error}. {data ? "Showing last successful observation." : "Check that the backend is running."}</div>}
-          <div className="sky-window" style={{ aspectRatio: aspect, width: `min(100%, ${aspect * 560}px)` }} aria-label="Projected star positions in your window">
+          {illumination && <div className={"illumination " + phase}>
+            <span className="phase-dot" aria-hidden="true" />
+            <strong>{phaseLabels[phase]}</strong>
+            <span>Sun {illumination.sun_altitude.toFixed(1)}°</span>
+            {phase !== "night" && <span className="visibility-note">Objects plotted for reference; visibility is reduced.</span>}
+          </div>}
+          <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, width: `min(100%, ${aspect * 560}px)` }} aria-label="Projected celestial object positions in your window">
             <div className="crosshair" aria-hidden="true" />
             {horizon >= 0 && horizon <= 1 && <div className="horizon" style={{ top: (horizon * 100) + "%" }}><span>Ideal horizon</span></div>}
-            {stars.map(star => {
-              const radius = Math.max(1, Math.min(4, 3.2 - 0.48 * star.magnitude));
-              return <button key={star.catalog_id} className={"star " + (selectedId === star.catalog_id ? "selected" : "")}
-                aria-label={`HIP ${star.catalog_id}, magnitude ${star.magnitude}`}
-                title={`HIP ${star.catalog_id} · magnitude ${star.magnitude}`}
-                style={{ left: (star.x * 100) + "%", top: (star.y * 100) + "%", "--dot": radius * 2 + "px" }}
-                onClick={() => setSelectedId(star.catalog_id)} />;
+            {objects.map(object => {
+              const isStar = object.type === "star";
+              const radius = isStar ? Math.max(1, Math.min(4, 3.2 - 0.48 * object.magnitude)) : object.type === "moon" ? 6 : 4;
+              const label = labels.has(object.key);
+              return <button key={object.key} className={`star object-${object.type} ${selectedKey === object.key ? "selected" : ""}`}
+                aria-label={`${objectName(object)}, ${typeLabel(object.type)}${isStar ? `, magnitude ${object.magnitude}` : ""}`}
+                title={objectName(object)}
+                style={{ left: (object.x * 100) + "%", top: (object.y * 100) + "%", "--dot": radius * 2 + "px" }}
+                onClick={() => setSelectedKey(object.key)}>
+                {label && <span className={`object-label ${object.x > 0.72 ? "label-left" : ""}`}>{object.name}</span>}
+              </button>;
             })}
-            {!stars.length && <div className="empty">{loading && !data ? "Calculating your sky…" : error && !data ? "No observation available" : "No stars in this window"}</div>}
+            {!objects.length && <div className="empty">{loading && !data ? "Calculating your sky…" : error && !data ? "No observation available" : "No objects in this window"}</div>}
             <div className="view-size">{view.horizontalFov}° × {view.verticalFov}°</div>
           </div>
           <div className="sky-footer">
-            <div><strong>{data ? stars.length : "—"}</strong> stars in view <span>· {data ? data.stars.length : "—"} above horizon</span></div>
+            <div><strong>{data ? starsInView : "—"}</strong> stars in view <span>· {data ? bodiesInView : "—"} planets or Moon · {data ? data.stars.length : "—"} stars above horizon</span></div>
             <span>{observation || "Waiting for observation"}</span>
           </div>
+          <div className="legend" aria-label="Object marker legend"><span><i className="legend-star" /> Star</span><span><i className="legend-planet" /> Planet</span><span><i className="legend-moon" /> Moon</span></div>
           {selected && <div className="star-detail">
-            <div><p className="eyebrow">Selected star</p><h3>HIP {selected.catalog_id}</h3></div>
+            <div><p className="eyebrow">{typeLabel(selected.type)}</p><h3>{objectName(selected)}</h3>{selected.type === "star" && selected.name && <span>HIP {selected.catalog_id}</span>}</div>
             <div><span>Altitude</span><strong>{selected.altitude.toFixed(2)}°</strong></div>
             <div><span>Azimuth</span><strong>{selected.azimuth.toFixed(2)}°</strong></div>
-            <div><span>Magnitude</span><strong>{selected.magnitude.toFixed(2)}</strong></div>
-            <button className="close" aria-label="Clear star selection" onClick={() => setSelectedId(null)}>×</button>
+            {selected.type === "star" && <div><span>Magnitude</span><strong>{selected.magnitude.toFixed(2)}</strong></div>}
+            <button className="close" aria-label="Clear object selection" onClick={() => setSelectedKey(null)}>×</button>
           </div>}
-          <p className="note">Calculated positions, not a photograph. Daylight, weather, obstructions and atmospheric refraction are not modeled.</p>
+          <p className="note">Calculated positions, not a photograph. Marker sizes, Moon appearance and sky color are illustrative. Weather, glare, obstructions and atmospheric refraction are not modeled.</p>
         </div>
         <aside className="settings">
           <div className="section-head"><h2>Window settings</h2><button className="text-button" onClick={() => setView(initialView)}>Reset</button></div>
@@ -116,8 +139,8 @@ function App() {
           <Slider label="Horizontal field of view" min={10} max={140} value={view.horizontalFov} onChange={v => update("horizontalFov", v)} />
           <Slider label="Vertical field of view" min={10} max={120} value={view.verticalFov} onChange={v => update("verticalFov", v)} />
           <div className="rule" />
-          <Slider label="Limiting magnitude" min={1} max={6.5} step={0.5} suffix="" value={limit} onChange={setLimit} />
-          <p className="hint">Higher values include fainter stars.</p>
+          <Slider label="Star magnitude limit" min={1} max={6.5} step={0.5} suffix="" value={limit} onChange={setLimit} />
+          <p className="hint">Higher values include fainter stars. Does not filter the Moon or planets.</p>
           <div className="rule" />
           <h2>Observation time</h2>
           <div className="time-toggle">

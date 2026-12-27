@@ -32,3 +32,30 @@ export function horizonY(view) {
 export function compass(azimuth) {
   return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(azimuth / 45) % 8];
 }
+
+// The same window projection applies to every celestial object. Prefix IDs
+// so catalog IDs and the stable solar-system identifiers cannot collide.
+export function projectObjects(sky, view) {
+  const stars = (sky?.stars ?? []).map(star => ({
+    ...star, type: "star", key: "star:" + star.catalog_id,
+  }));
+  const bodies = (sky?.solar_system ?? []).map(body => ({
+    ...body, key: "body:" + body.id,
+  }));
+  return [...stars, ...bodies].map(object => projectStar(object, view)).filter(Boolean);
+}
+
+// Label planets and Moon first, followed by bright named stars. Suppress
+// nearby labels and cap their number to keep a small window readable.
+export function prominentLabels(objects) {
+  const candidates = objects.filter(o => o.name && (o.type !== "star" || o.magnitude <= 2.5))
+    .sort((a, b) => (a.type === "star" ? a.magnitude : -10) - (b.type === "star" ? b.magnitude : -10));
+  const placed = [];
+  for (const object of candidates) {
+    if (placed.length >= 12) break;
+    if (!placed.some(other => Math.abs(object.x - other.x) < 0.18 && Math.abs(object.y - other.y) < 0.08)) {
+      placed.push(object);
+    }
+  }
+  return new Set(placed.map(o => o.key));
+}

@@ -7,3 +7,27 @@
 .settings{padding:22px}.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.settings h2{font-size:16px;margin:0;font-weight:600}.text-button{background:none;border:0;padding:4px;color:#adbed8;font-size:12px}.directions,.time-toggle{display:grid;gap:5px;border:1px solid #344159;background:#0d1523;border-radius:9px;padding:4px;grid-template-columns:repeat(4,1fr)}.directions button,.time-toggle button{color:#a4b1c7;border:0;background:transparent;padding:8px 4px;border-radius:6px;font-size:13px}.directions .active,.time-toggle .active{background:#344760;color:#fff;font-weight:650}.control{display:block;margin-top:19px}.control-label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#dce3f0}.control-label output{font-variant-numeric:tabular-nums;color:#c8d7f0}.control input{display:block;width:100%;margin:12px 0 3px;accent-color:#b1c7ec;height:5px}.limits{display:flex;justify-content:space-between;font-size:10px;color:#8190aa;margin-top:8px}.rule{height:1px;background:#2b384e;margin:22px 0}.time-toggle{grid-template-columns:1fr 1fr;margin-top:13px}.date-label{display:block;font-size:12px;margin-top:13px;color:#aab8d0}.date-label input{display:block;width:100%;padding:9px;background:#0d1523;border:1px solid #344159;border-radius:6px;color:#e6edf8;margin-top:8px}.settings .hint{margin-top:8px}
 @media(max-width:1000px){.shell{padding:25px 20px}.dashboard{grid-template-columns:minmax(0,1fr) 265px;gap:14px}.sky-panel,.settings{padding:18px}}
 @media(max-width:750px){.dashboard{grid-template-columns:1fr}.shell{padding:20px 12px}.header{margin-bottom:20px}.sky-panel{padding:14px}.star-detail{flex-wrap:wrap}.sky-header h2{font-size:24px}.settings{padding:20px}}
+
+/* Recognizable sky: schematic lighting and distinct, non-scale body markers. */
+.illumination{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#a9b9d1;font-size:12px;margin:0 0 16px}
+.illumination strong{color:#dce7f8;font-weight:600}
+.phase-dot{width:8px;height:8px;background:#9bb3de;border-radius:50%}
+.illumination.daylight .phase-dot{background:#f3c576}
+.illumination.civil_twilight .phase-dot,.illumination.nautical_twilight .phase-dot,.illumination.astronomical_twilight .phase-dot{background:#db9a8c}
+.visibility-note{color:#b5c4db;margin-left:auto}
+.sky-window.daylight{background:linear-gradient(180deg,#253f67,#416785)}
+.sky-window.civil_twilight{background:linear-gradient(180deg,#182945,#614c65)}
+.sky-window.nautical_twilight{background:linear-gradient(180deg,#101b35,#33304d)}
+.sky-window.astronomical_twilight{background:linear-gradient(180deg,#0a1124,#1e2840)}
+.object-planet,.object-moon{z-index:4}
+.object-planet:before{background:#ffd493;box-shadow:0 0 0 2px #c3a36f75,0 0 10px #ffc97a55}
+.object-moon:before{background:#e3eaf5;border:1px solid #a9b6d0;box-shadow:0 0 12px #cfdef8a0}
+.object-label{position:absolute;left:calc(50% + 8px);top:50%;transform:translateY(-50%);white-space:nowrap;color:#dfe8f8;font-size:11px;text-shadow:0 1px 3px #000,0 0 4px #000;pointer-events:none}
+.object-label.label-left{left:auto;right:calc(50% + 8px)}
+.object-planet .object-label{color:#ffdb9d}
+.object-moon .object-label{color:#f4f8ff}
+.legend{display:flex;align-items:center;gap:15px;font-size:11px;color:#a8b6cc;margin-top:16px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:6px;height:6px;border-radius:50%;background:#fff8e4;display:inline-block}
+.legend .legend-planet{background:#ffd493;border:1px solid #c3a36f;width:9px;height:9px}
+.legend .legend-moon{background:#e3eaf5;border:1px solid #a9b6d0;width:11px;height:11px}
