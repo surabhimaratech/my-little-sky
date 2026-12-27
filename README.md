@@ -117,6 +117,27 @@ The **Window settings** button opens or hides the settings panel. The panel star
 
 Double-click or double-tap an empty area of the sky to enter or exit fullscreen. The Fullscreen button offers the same action, and Escape exits. The view keeps its original aspect ratio (with empty margins when necessary) so the star geometry and field of view remain unchanged. Browsers without element-level fullscreen use a viewport-filling view instead.
 
+## Explore the sky
+
+Your calibrated window and temporary exploration orientation are separate.
+Drag the sky with a mouse to look around, or select **Explore sky** to
+enable trackpad scrolling and one-finger swiping on mobile. Arrow keys
+also pan a focused chart (5° per key, or 15° with Shift). Ordinary page
+scrolling is available on the chart outside Explore mode, and browser
+zoom gestures are not treated as camera panning.
+
+The camera wraps around 360° of azimuth and stays between the ideal horizon
+and zenith. The current window field of view is retained. Each movement
+reprojects the existing astronomical data; no extra API request is needed.
+Dragging does not select a star, but clicking/tapping one still opens its
+profile. Double-click/tap empty sky or use Fullscreen as before.
+
+Select **Return to my window** to restore exactly the currently configured
+window. This also works in fullscreen. Changing the saved orientation or
+field of view using Window settings returns to that window. Magnitude and
+observation-time controls work in either mode. Window settings are kept
+for the current app session, not persisted across a page reload.
+
 ## Constellation overlay
 
 Eight hand-authored, simplified figures: Orion, Cassiopeia, Ursa Major

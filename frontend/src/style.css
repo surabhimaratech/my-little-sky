@@ -125,3 +125,13 @@ button.profile-anchor:hover{border-color:var(--gold);background:#1c2839}
 .sky-window{cursor:grab;user-select:none}
 .sky-window.exploring{touch-action:none;overscroll-behavior:contain}
 .sky-window.is-dragging,.sky-window.is-dragging *{cursor:grabbing}
+
+/* Reserve the same compact heading space in both modes: starting a drag
+   should not shift the sky out from underneath the pointer. */
+.explore-home{margin:8px 0 0;color:#a9b8ce;font-size:12px}
+@media(max-width:360px){.explore-position{min-height:3em}}
+
+/* Keep controls out of the plotted stars, especially in a narrow window. */
+.sky-stage-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.sky-stage-actions .exploration-toggle,.sky-stage-actions .fullscreen-toggle{position:static}
+.sky-stage.is-fullscreen .sky-stage-actions{position:absolute;top:8px;left:12px;right:12px;margin:0;z-index:5}

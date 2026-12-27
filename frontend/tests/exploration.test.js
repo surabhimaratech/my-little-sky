@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { shiftView, displayedAzimuth, panAngles, wheelPixels } from "../src/exploration.js";
+import { projectStar } from "../src/projection.js";
 
 const home = Object.freeze({ azimuth: 270, altitude: 25, horizontalFov: 90, verticalFov: 55 });
 
@@ -28,4 +29,16 @@ test("wheel delta modes normalize pixel, line and page motion", () => {
   assert.deepEqual(wheelPixels(20, -10, 0, 500, 300), [20, -10]);
   assert.deepEqual(wheelPixels(2, -1, 1, 500, 300), [32, -16]);
   assert.deepEqual(wheelPixels(1, -1, 2, 500, 300), [500, -300]);
+});
+
+test("panning reprojects sky coordinates while returning restores the exact window", () => {
+  const homeStar = { azimuth: home.azimuth, altitude: home.altitude };
+  const homePosition = projectStar(homeStar, home);
+  const explored = shiftView(home, 90, 15);
+  assert.equal(projectStar(homeStar, explored), null);
+  const exploredStar = projectStar({ azimuth: explored.azimuth, altitude: explored.altitude }, explored);
+  assert.ok(Math.abs(exploredStar.x - 0.5) < 1e-10);
+  assert.ok(Math.abs(exploredStar.y - 0.5) < 1e-10);
+  // Returning uses the unchanged home configuration, not inverse deltas.
+  assert.deepEqual(projectStar(homeStar, home), homePosition);
 });

@@ -229,7 +229,7 @@ function App() {
           <div className="sky-header">
             <div><p className="eyebrow">{exploring ? "Exploring sky" : "Your window"}</p>
               <h2>{compass(view.azimuth)} · {displayedAzimuth(view.azimuth)}°</h2>
-              {exploring && <p className="explore-position">{Math.round(view.altitude)}° up · Window: {compass(windowView.azimuth)} {windowView.azimuth}°, {windowView.altitude}° up<br />Drag, swipe, scroll or use arrow keys to look around.</p>}
+              <p className="explore-position">{Math.round(view.altitude)}° up · {exploring ? "Drag, swipe or scroll" : "Drag or press Explore sky"}</p>
             </div>
             <span className="status"><i className={live && !error ? "live" : ""} />{error ? "Connection issue" : live ? "Live sky" : "Fixed time"}</span>
           </div>
@@ -241,14 +241,16 @@ function App() {
             {phase !== "night" && <span className="visibility-note">Objects plotted for reference; visibility is reduced.</span>}
           </div>}
           <div ref={skyStage} className={`sky-stage ${fullscreen ? "is-fullscreen" : ""}`}>
-            <button type="button" className="exploration-toggle" aria-pressed={exploring}
-              title={exploring ? "Restore your calibrated window" : "Enable swipe and trackpad panning"}
-              onClick={toggleExploration}>{exploring ? "Return to my window" : "Explore sky"}</button>
-            <button type="button" className="fullscreen-toggle" onClick={toggleFullscreen}
-              aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (double-click or double-tap the sky)"}>
-              <span aria-hidden="true">{fullscreen ? "↙" : "⛶"}</span> {fullscreen ? "Exit fullscreen" : "Fullscreen"}
-            </button>
+            <div className="sky-stage-actions">
+              <button type="button" className="exploration-toggle" aria-pressed={exploring}
+                title={exploring ? "Restore your calibrated window" : "Enable swipe and trackpad panning"}
+                onClick={toggleExploration}>{exploring ? "Return to my window" : "Explore sky"}</button>
+              <button type="button" className="fullscreen-toggle" onClick={toggleFullscreen}
+                aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (double-click or double-tap the sky)"}>
+                <span aria-hidden="true">{fullscreen ? "↙" : "⛶"}</span> {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              </button>
+            </div>
             <div ref={skyWindow} className={`sky-window ${phase || ""} ${exploring ? "exploring" : ""} ${navigation.dragging ? "is-dragging" : ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }}
               role="region" tabIndex={0} aria-label={exploring ? "Exploring the sky. Drag, swipe, scroll or use arrow keys to look around." : "Sky in your window. Drag or use arrow keys to explore."}
               onKeyDown={handleSkyKey} {...navigation.handlers}>
@@ -276,6 +278,7 @@ function App() {
             <div><strong>{data ? starsInView : "—"}</strong> stars in view <span>· {data ? bodiesInView : "—"} planets or Moon · {data ? data.stars.length : "—"} stars above horizon</span></div>
             <span>{observation || "Waiting for observation"}</span>
           </div>
+          {exploring && <p className="explore-home">Saved window: {compass(windowView.azimuth)} · {windowView.azimuth}° · {windowView.altitude}° up</p>}
           {selected && <ObjectProfile object={selected} patterns={patterns} onSelectPattern={selectPattern}
             onClose={clearSelection} titleRef={profileTitle} />}
           {selectedPattern && <ConstellationProfile pattern={selectedPattern} objects={objects} limit={limit}

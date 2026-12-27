@@ -22,7 +22,7 @@ implementation merely by appearing here.
   anchor calculations, clipped great-circle segments, toggleable overlays,
   and selectable figure/anchor details.
 
-## In progress: 4.5 — Personal Observatory visual refinement
+## Completed: 4.5 — Personal Observatory visual refinement
 
 The owner felt the interface looked utilitarian and wants a calmer,
 sky-first experience before moving on to additional astronomy features.
@@ -49,22 +49,37 @@ Completed:
   between plotted stars and their curated figures. No new calculations or
   services have been introduced.
 
-**Next proposed step (awaiting approval):** Review the visual experience and
-finish responsive polish if necessary; then discuss the next astronomy
-milestone. The observation journal remains deferred.
+## Completed: 5 — Explore the Sky
+
+- Separate the saved window configuration from the temporary exploration
+  orientation. Return to my window restores the exact configured view.
+- Mouse drag starts exploration; the Explore sky button enables trackpad
+  pan and mobile swipe without trapping normal page scrolling beforehand.
+  Focused chart arrow keys support 5° steps (Shift: 15°).
+- Azimuth wraps through true north; altitude is clamped to horizon–zenith.
+  The field of view and perspective projection are preserved.
+- Exploration, object/constellation selection, return and fullscreen
+  coexist without requesting new astronomical data for camera movement.
+  Controls sit above the plot rather than obscuring stars.
+
+**Next proposed step (awaiting approval):** Review the exploration experience
+and decide whether to prioritize more realistic observation features or
+discovery tools. No new major feature is approved yet.
 
 ### Last verification
 
-At the end of the celestial-profile milestone, 27 backend tests and
-19 frontend tests passed; the production build succeeded and the live API
-responded. Headless Chromium checks exercised Betelgeuse, Orion, Saturn
-and Moon profiles on real fixed-time data, links between stars and figures,
-correct magnitude treatment, focus restoration and mobile layout without
-horizontal overflow. Opening profiles did not trigger an additional sky
-request. Desktop and mobile screenshots were inspected. The previous
-milestone verified native desktop double-click fullscreen and the mobile
-double-tap fallback. Actual Mac/Safari or physical mobile device testing
-remains a local follow-up.
+At the end of the exploration milestone, 27 backend tests and 24 frontend
+tests passed; the production build succeeded and the live API responded.
+Headless Chromium desktop and simulated mobile checks exercised custom
+window settings, drag from empty sky and a selectable star, wheel pan,
+keyboard navigation and altitude limits, page scrolling outside Explore,
+star profiles, return to the exact window, native desktop fullscreen,
+touch swipes and double-tap fallback, and return from exploration while
+fullscreen. The sky aspect ratio and saved field of view stayed correct,
+no extra astronomy requests were made for camera movement, and the view
+did not shift vertically when starting a drag. Desktop and mobile
+screenshots were inspected. Mac/Safari and physical touch/trackpad testing
+remain local follow-ups.
 
 ## Future ideas — intentionally deferred
 
