@@ -1,6 +1,6 @@
 # My Little Sky
 
-Milestone 1 computes real star positions. Milestone 2 adds a small React sky view through an adjustable rectangular window. Milestone 3 identifies common stars, the Moon and five naked-eye planets, and adds solar-altitude illumination. No database or external API calls per sky request.
+Milestone 1 computes real star positions. Milestone 2 adds a small React sky view through an adjustable rectangular window. Milestone 3 identifies common stars, the Moon and five naked-eye planets, and adds solar-altitude illumination. Milestone 4 overlays eight recognizable constellation figures. No database or external API calls per sky request.
 
 ## Run locally
 
@@ -45,7 +45,7 @@ incomplete file and try again.
 ## API
 
 `GET /api/sky` returns JSON with the UTC observation timestamp, observer
-latitude and longitude in degrees, plus three fields:
+latitude and longitude in degrees, plus five fields:
 
 - `stars`: Hipparcos ID, optional common name (`null` when unavailable),
   altitude and azimuth in degrees, and catalog visual magnitude.
@@ -55,6 +55,11 @@ latitude and longitude in degrees, plus three fields:
 - `illumination`: apparent geometric `sun_altitude` in degrees and
   `phase` (`daylight`, `civil_twilight`, `nautical_twilight`,
   `astronomical_twilight`, or `night`).
+- `constellation_anchors`: Hipparcos anchor IDs, names, magnitudes and apparent
+  altitude/azimuth for every curated figure, including anchors above the
+  magnitude limit or below the ideal horizon.
+- `constellations`: each simplified figure's ID, name, description and
+  pairs of Hipparcos IDs forming its edges.
 
 All query parameters are optional:
 
@@ -103,7 +108,28 @@ above the horizon even in daylight.
 
 The frontend uses the unmodified altitude and azimuth from the API. Each star is converted to a 3D unit vector in the local east/north/up frame. The dot products against the window's forward, right and up directions give camera coordinates. Dividing right and up by forward depth, then normalizing by the tangent of half the horizontal and vertical field of view, gives a rectilinear perspective projection. Stars behind the window or outside either field of view are not rendered. The preview's aspect ratio follows the two viewing angles.
 
-The default direction (west, 270°), elevation (25°), and field of view (90° × 55°) are illustrative, not measurements of your real window. Set these controls to your actual window. Star dots represent brightness approximately, not physical angular sizes. The frontend uses the same projection for planets and the Moon, and distinguishes them with schematic markers (not actual size or lunar phase). Select any object for its coordinates. Common star names come from Skyfield's bundled `named_stars` dictionary, with preferred aliases for duplicate HIP entries. Labels prioritize planets and the Moon, followed by a limited set of prominent named stars, avoiding nearby label collisions. Other stars remain identifiable by catalog ID. No constellations or lunar phase calculations yet.
+The default direction (west, 270°), elevation (25°), and field of view (90° × 55°) are illustrative, not measurements of your real window. Set these controls to your actual window. Star dots represent brightness approximately, not physical angular sizes. The frontend uses the same projection for planets and the Moon, and distinguishes them with schematic markers (not actual size or lunar phase). Select any object for its coordinates. Common star names come from Skyfield's bundled `named_stars` dictionary, with preferred aliases for duplicate HIP entries. Labels prioritize planets and the Moon, followed by a limited set of prominent named stars, avoiding nearby label collisions. Other stars remain identifiable by catalog ID. No lunar phase calculations yet.
+
+## Constellation overlay
+
+Eight hand-authored, simplified figures: Orion, Cassiopeia, Ursa Major
+(Big Dipper), Ursa Minor (Little Dipper), Cygnus (Northern Cross), Lyra,
+Taurus and Gemini. These are traditional visual patterns, not official
+IAU boundaries or a complete star membership catalog. Their anchor IDs
+were checked against the Hipparcos catalog and the star identification
+references below.
+
+Each edge is the short great-circle arc between two apparent unit vectors.
+The unnormalized chord spans the same directions, so it can be clipped
+against the geometric horizon and the camera's forward and field-of-view
+planes **before** perspective division. This preserves partial figures
+when one or both endpoints are outside the window; nothing is drawn
+below the horizon. The overlay is separate from the star magnitude filter.
+
+Enable or disable **Show constellations**, then click a figure's label or
+its name below the view to inspect its constituent anchor stars. The
+in-window count is geometric, not a guarantee of naked-eye visibility.
+All eight definitions are in `constellations.py`.
 
 ## Tests
 
@@ -116,13 +142,14 @@ npm --prefix frontend run build
 Tests use the real astronomy datasets (downloaded once if needed) and
 exercise the API, the default location and current time, coordinate bounds,
 horizon and magnitude filters, invalid inputs and repeated calculations at
-a fixed UTC timestamp. Polaris and Acrux provide hemisphere sanity checks. Additional tests cover common names, solar-system positions and horizon visibility, and twilight boundaries. Frontend tests exercise the perspective projection, angle wraparound, field-of-view clipping, horizon, object identity and label priority.
+a fixed UTC timestamp. Polaris and Acrux provide hemisphere sanity checks. Additional tests cover common names, solar-system positions and horizon visibility, and twilight boundaries. Frontend tests exercise the perspective projection, angle wraparound, field-of-view clipping, horizon, object identity and label priority, plus clipped arcs with out-of-window or below-horizon endpoints. Backend tests validate every curated Hipparcos anchor and verify the magnitude filter leaves the figures unchanged.
 
 ## Project layout
 
 ```text
 main.py                 FastAPI endpoint and startup lifecycle
 astronomy.py            Dataset loading and Skyfield calculations
+constellations.py       Eight simplified constellation definitions
 requirements.txt        Runtime dependencies
 requirements-dev.txt    Test dependencies
 tests/test_sky.py        API and astronomy tests
@@ -135,3 +162,5 @@ data/                   Download cache (ignored by Git)
 - Skyfield: https://rhodesmill.org/skyfield/stars.html
 - Hipparcos I/239: https://vizier.cfa.harvard.edu/ftp/cats/I/239/
 - DE421: https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de421.bsp
+
+- Anchor identifier reference tables (Association Sterenn): [Orion](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/orion-2/), [Cassiopeia](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/cassiopee/), [Ursa Major](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/grande-ourse/), [Ursa Minor](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/petite-ourse/), [Cygnus](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/cygne/), [Lyra](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/lyre/), [Taurus](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/taureau/), [Gemini](https://www.asso-sterenn.fr/comprendre/les-chemins-du-ciel-etoile/gemeaux/). The line graphs were defined independently.

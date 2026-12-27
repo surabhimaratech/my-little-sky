@@ -37,8 +37,8 @@ export default function ConstellationLayer({ patterns, selectedId = null, onSele
       const Tag = onSelect ? "button" : "span";
       return <Tag key={pattern.id}
         className={`constellation-label ${selectedId === pattern.id ? "active" : ""}`}
-        style={{ left: pattern.label.x * 100 + "%", top: pattern.label.y * 100 + "%" }}
-        {...(onSelect ? { type: "button", onClick: () => onSelect(pattern.id), "aria-label": `Explore ${pattern.name}` } : {})}
+        style={{ left: Math.max(8, Math.min(92, pattern.label.x * 100)) + "%", top: Math.max(4, Math.min(90, pattern.label.y * 100)) + "%" }}
+        {...(onSelect ? { type: "button", onClick: () => onSelect(pattern.id), "aria-label": `Explore ${pattern.name}`, "aria-pressed": selectedId === pattern.id } : {})}
       >{pattern.name}</Tag>;
     })}
   </>;

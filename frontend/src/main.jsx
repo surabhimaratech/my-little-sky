@@ -39,6 +39,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [selectedKey, setSelectedKey] = useState(null);
   const [showConstellations, setShowConstellations] = useState(true);
+  const [selectedPatternId, setSelectedPatternId] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,6 +67,12 @@ function App() {
   const objects = useMemo(() => projectObjects(data, view), [data, view]);
   const labels = useMemo(() => prominentLabels(objects), [objects]);
   const patterns = useMemo(() => projectConstellations(data, view), [data, view]);
+  const visiblePatterns = patterns.filter(pattern => pattern.segments.length > 0);
+  const selectedPattern = showConstellations ? patterns.find(pattern => pattern.id === selectedPatternId) : null;
+  const selectPattern = id => {
+    setSelectedPatternId(id);
+    setSelectedKey(null);
+  };
   const starsInView = objects.filter(object => object.type === "star").length;
   const bodiesInView = objects.length - starsInView;
   const selected = objects.find(object => object.key === selectedKey);
@@ -101,7 +108,7 @@ function App() {
           <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, width: `min(100%, ${aspect * 560}px)` }} aria-label="Projected celestial object positions in your window">
             <div className="crosshair" aria-hidden="true" />
             {horizon >= 0 && horizon <= 1 && <div className="horizon" style={{ top: (horizon * 100) + "%" }}><span>Ideal horizon</span></div>}
-            {showConstellations && <ConstellationLayer patterns={patterns} />}
+            {showConstellations && <ConstellationLayer patterns={patterns} selectedId={selectedPatternId} onSelect={selectPattern} />}
             {objects.map(object => {
               const isStar = object.type === "star";
               const radius = isStar ? Math.max(1, Math.min(4, 3.2 - 0.48 * object.magnitude)) : object.type === "moon" ? 6 : 4;
@@ -110,11 +117,11 @@ function App() {
                 aria-label={`${objectName(object)}, ${typeLabel(object.type)}${isStar ? `, magnitude ${object.magnitude}` : ""}`}
                 title={objectName(object)}
                 style={{ left: (object.x * 100) + "%", top: (object.y * 100) + "%", "--dot": radius * 2 + "px" }}
-                onClick={() => setSelectedKey(object.key)}>
+                onClick={() => { setSelectedKey(object.key); setSelectedPatternId(null); }}>
                 {label && <span className={`object-label ${object.x > 0.72 ? "label-left" : ""}`}>{object.name}</span>}
               </button>;
             })}
-            {!objects.length && <div className="empty">{loading && !data ? "Calculating your sky…" : error && !data ? "No observation available" : "No objects in this window"}</div>}
+            {!objects.length && !(showConstellations && visiblePatterns.length) && <div className="empty">{loading && !data ? "Calculating your sky…" : error && !data ? "No observation available" : "No objects in this window"}</div>}
             <div className="view-size">{view.horizontalFov}° × {view.verticalFov}°</div>
           </div>
           <div className="sky-footer">
@@ -125,6 +132,26 @@ function App() {
             <div className="legend" aria-label="Object marker legend"><span><i className="legend-star" /> Star</span><span><i className="legend-planet" /> Planet</span><span><i className="legend-moon" /> Moon</span>{showConstellations && <span><i className="legend-line" /> Constellation</span>}</div>
             <label className="constellation-toggle"><input type="checkbox" checked={showConstellations} onChange={e => setShowConstellations(e.target.checked)} /> Show constellations</label>
           </div>
+          {showConstellations && data?.constellations && <section className="pattern-list" aria-label="Constellations in this window">
+            <h3>Constellations in view</h3>
+            {visiblePatterns.length ? <div className="pattern-chips">{visiblePatterns.map(pattern =>
+              <button key={pattern.id} type="button" aria-pressed={selectedPatternId === pattern.id}
+                className={selectedPatternId === pattern.id ? "active" : ""}
+                onClick={() => selectPattern(pattern.id)}>{pattern.name}</button>)}</div> : <p className="hint">No lines from the eight curated figures in this window.</p>}
+          </section>}
+          {selectedPattern && <section className="pattern-detail" aria-label={`${selectedPattern.name} details`}>
+            <div className="pattern-detail-header">
+              <div><p className="eyebrow">Constellation figure</p><h3>{selectedPattern.name}</h3><p>{selectedPattern.description}</p></div>
+              <button className="close" aria-label="Clear constellation selection" onClick={() => setSelectedPatternId(null)}>×</button>
+            </div>
+            <p className="member-count"><strong>{selectedPattern.visibleCount} / {selectedPattern.members.length}</strong> anchor stars inside the window</p>
+            <div className="member-grid">{selectedPattern.members.map(member =>
+              <div key={member.catalog_id} className="member">
+                <span>{member.name || `HIP ${member.catalog_id}`}<small>HIP {member.catalog_id}</small></span>
+                <span className={member.inView ? "member-in-view" : ""}>{member.inView ? "In window" : member.altitude < 0 ? "Below horizon" : "Outside window"}</span>
+              </div>)}</div>
+            <p className="hint">Anchor counts are geometric, even when a star is fainter than the chosen magnitude limit.</p>
+          </section>}
           {selected && <div className="star-detail">
             <div><p className="eyebrow">{typeLabel(selected.type)}</p><h3>{objectName(selected)}</h3>{selected.type === "star" && selected.name && <span>HIP {selected.catalog_id}</span>}</div>
             <div><span>Altitude</span><strong>{selected.altitude.toFixed(2)}°</strong></div>
