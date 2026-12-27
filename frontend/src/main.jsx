@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { projectObjects, prominentLabels, projectConstellations, horizonY, compass } from "./projection.js";
 import { isDoubleTap } from "./fullscreen.js";
+import { shiftView, displayedAzimuth } from "./exploration.js";
 import ConstellationLayer from "./ConstellationLayer.jsx";
 import { ConstellationProfile, ObjectProfile } from "./CelestialProfile.jsx";
 import { objectName, typeLabel } from "./profiles.js";
@@ -31,7 +32,10 @@ function Slider({ label, value, min, max, step = 1, onChange, suffix = "°", dis
 }
 
 function App() {
-  const [view, setView] = useState(initialView);
+  const [windowView, setWindowView] = useState(initialView);
+  const [exploreView, setExploreView] = useState(null);
+  const exploring = exploreView !== null;
+  const view = exploreView ?? windowView;
   const [limit, setLimit] = useState(4.5);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [live, setLive] = useState(true);
@@ -43,6 +47,7 @@ function App() {
   const [showConstellations, setShowConstellations] = useState(true);
   const [selectedPatternId, setSelectedPatternId] = useState(null);
   const skyStage = useRef(null);
+  const skyWindow = useRef(null);
   const profileTitle = useRef(null);
   const selectionTrigger = useRef(null);
   const lastTap = useRef(null);
@@ -172,7 +177,38 @@ function App() {
   const phase = illumination?.phase;
   const horizon = horizonY(view);
   const aspect = Math.tan(view.horizontalFov * Math.PI / 360) / Math.tan(view.verticalFov * Math.PI / 360);
-  const update = (key, value) => setView(v => ({ ...v, [key]: value }));
+  function updateWindow(key, value) {
+    setWindowView(v => ({ ...v, [key]: value }));
+    setExploreView(null);
+  }
+  function resetWindow() {
+    setWindowView(initialView);
+    setExploreView(null);
+  }
+  function toggleExploration() {
+    if (exploring) {
+      setExploreView(null);
+    } else {
+      setExploreView(windowView);
+      skyWindow.current?.focus({ preventScroll: true });
+    }
+    setSelectedKey(null);
+    setSelectedPatternId(null);
+  }
+  function pan(azimuthDelta, altitudeDelta) {
+    setExploreView(current => shiftView(current ?? windowView, azimuthDelta, altitudeDelta));
+    setSelectedKey(null);
+    setSelectedPatternId(null);
+  }
+  function handleSkyKey(event) {
+    if (event.target !== event.currentTarget) return;
+    const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 15 : 5;
+    pan(direction[0] * step, direction[1] * step);
+  }
   const observation = data && new Date(data.timestamp).toLocaleString("en-US", {
     timeZone: observerZone, month: "long", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short",
@@ -192,16 +228,16 @@ function App() {
       </header>
       <section className={`dashboard ${settingsOpen ? "settings-open" : "settings-closed"}`}>
         <aside id="window-settings" className="settings" aria-label="Window settings" hidden={!settingsOpen}>
-          <div className="section-head"><h2>Window settings</h2><button className="text-button" onClick={() => setView(initialView)}>Reset</button></div>
+          <div className="section-head"><h2>Window settings</h2><button className="text-button" onClick={resetWindow}>Reset</button></div>
           <div className="directions" aria-label="Quick window direction">
             {[["N",0],["E",90],["S",180],["W",270]].map(([name, value]) =>
-              <button key={name} className={view.azimuth === value ? "active" : ""} aria-pressed={view.azimuth === value} onClick={() => update("azimuth", value)}>{name}</button>)}
+              <button key={name} className={windowView.azimuth === value ? "active" : ""} aria-pressed={windowView.azimuth === value} onClick={() => updateWindow("azimuth", value)}>{name}</button>)}
           </div>
-          <Slider label="Facing direction" min={0} max={359} value={view.azimuth} display={`${view.azimuth}° ${compass(view.azimuth)}`} onChange={v => update("azimuth", v)} />
-          <Slider label="Look up angle" min={0} max={90} value={view.altitude} onChange={v => update("altitude", v)} />
+          <Slider label="Facing direction" min={0} max={359} value={windowView.azimuth} display={`${windowView.azimuth}° ${compass(windowView.azimuth)}`} onChange={v => updateWindow("azimuth", v)} />
+          <Slider label="Look up angle" min={0} max={90} value={windowView.altitude} onChange={v => updateWindow("altitude", v)} />
           <div className="rule" />
-          <Slider label="Horizontal field of view" min={10} max={140} value={view.horizontalFov} onChange={v => update("horizontalFov", v)} />
-          <Slider label="Vertical field of view" min={10} max={120} value={view.verticalFov} onChange={v => update("verticalFov", v)} />
+          <Slider label="Horizontal field of view" min={10} max={140} value={windowView.horizontalFov} onChange={v => updateWindow("horizontalFov", v)} />
+          <Slider label="Vertical field of view" min={10} max={120} value={windowView.verticalFov} onChange={v => updateWindow("verticalFov", v)} />
           <div className="rule" />
           <Slider label="Star magnitude limit" min={1} max={6.5} step={0.5} suffix="" value={limit} onChange={setLimit} />
           <p className="hint">Higher values include fainter stars. Does not filter the Moon or planets.</p>
@@ -217,7 +253,10 @@ function App() {
         </aside>
         <div className="sky-panel">
           <div className="sky-header">
-            <div><p className="eyebrow">Your window</p><h2>{compass(view.azimuth)} · {view.azimuth}°</h2></div>
+            <div><p className="eyebrow">{exploring ? "Exploring sky" : "Your window"}</p>
+              <h2>{compass(view.azimuth)} · {displayedAzimuth(view.azimuth)}°</h2>
+              {exploring && <p className="explore-position">{Math.round(view.altitude)}° up · Window: {compass(windowView.azimuth)} {windowView.azimuth}°, {windowView.altitude}° up</p>}
+            </div>
             <span className="status"><i className={live && !error ? "live" : ""} />{error ? "Connection issue" : live ? "Live sky" : "Fixed time"}</span>
           </div>
           {error && <div className="error" role="alert">{error}. {data ? "Showing last successful observation." : "Check that the backend is running."}</div>}
@@ -228,13 +267,16 @@ function App() {
             {phase !== "night" && <span className="visibility-note">Objects plotted for reference; visibility is reduced.</span>}
           </div>}
           <div ref={skyStage} className={`sky-stage ${fullscreen ? "is-fullscreen" : ""}`}>
+            <button type="button" className="exploration-toggle" aria-pressed={exploring}
+              onClick={toggleExploration}>{exploring ? "Return to my window" : "Explore sky"}</button>
             <button type="button" className="fullscreen-toggle" onClick={toggleFullscreen}
               aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
               title={fullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (double-click or double-tap the sky)"}>
               <span aria-hidden="true">{fullscreen ? "↙" : "⛶"}</span> {fullscreen ? "Exit fullscreen" : "Fullscreen"}
             </button>
-            <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }}
-              aria-label="Projected celestial object positions in your window"
+            <div ref={skyWindow} className={`sky-window ${phase || ""} ${exploring ? "exploring" : ""}`} style={{ aspectRatio: aspect, "--sky-aspect": aspect }}
+              role="region" tabIndex={0} aria-label={exploring ? "Exploring the sky. Use arrow keys to look around." : "Sky in your window. Use arrow keys to explore."}
+              onKeyDown={handleSkyKey}
               onDoubleClick={event => {
                 if (!event.target.closest("button") && event.timeStamp - lastTouchTime.current > 700) toggleFullscreen();
               }}
@@ -257,7 +299,7 @@ function App() {
                 </button>;
               })}
               {!objects.length && !(showConstellations && visiblePatterns.length) && <div className="empty">{loading && !data ? "Calculating your sky…" : error && !data ? "No observation available" : "No objects in this window"}</div>}
-              <div className="view-size">{view.horizontalFov}° × {view.verticalFov}°</div>
+              <div className="view-size">{fullscreen && exploring && `${compass(view.azimuth)} ${displayedAzimuth(view.azimuth)}° · ${Math.round(view.altitude)}° up · `}{view.horizontalFov}° × {view.verticalFov}°</div>
             </div>
           </div>
           <div className="sky-footer">

@@ -110,3 +110,13 @@ button.profile-anchor:hover{border-color:var(--gold);background:#1c2839}
   .profile-close{width:44px;height:44px}
   .profile-coverage{grid-template-columns:1fr}
 }
+
+/* The home-window control stays reachable in both normal and fullscreen views. */
+.exploration-toggle{position:absolute;top:10px;left:10px;z-index:5;min-height:34px;padding:8px 10px;border:1px solid #52617a;border-radius:8px;background:#090e1cec;color:var(--moonlight);font-size:12px}
+.exploration-toggle:hover,.exploration-toggle[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+.explore-position{font-size:12px;color:#a9b8ce;margin:7px 0 0;line-height:1.5}
+.sky-window:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(max-width:750px){
+  .exploration-toggle,.fullscreen-toggle{min-height:40px}
+  .sky-header{gap:8px}
+}
