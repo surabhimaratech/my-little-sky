@@ -5,6 +5,7 @@ from pathlib import Path
 
 from skyfield.api import Loader, Star, wgs84
 from skyfield.data import hipparcos
+from skyfield.named_stars import named_star_dict
 
 DEFAULT_LATITUDE = 37.59
 DEFAULT_LONGITUDE = -122.02
@@ -13,6 +14,17 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 # The Harvard VizieR mirror serves the same original Hipparcos catalog.
 HIPPARCOS_MIRROR = "https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat"
+
+# Skyfield provides a small dictionary of common names. Prefer recognizable
+# display aliases where its dictionary contains multiple names for one HIP ID.
+STAR_NAMES = {hip: name for name, hip in named_star_dict.items()}
+STAR_NAMES.update({
+    68702: "Hadar", 15863: "Mirfak", 67301: "Alkaid",
+    76267: "Alphecca", 677: "Alpheratz", 102098: "Deneb",
+    45556: "Aspidiske", 62434: "Mimosa", 3419: "Diphda",
+    93308: "Eta Carinae", 86228: "Sargas", 30324: "Mirzam",
+    58001: "Phecda", 86032: "Rasalhague", 71683: "Rigil Kentaurus",
+})
 
 
 class SkyCalculator:
@@ -56,6 +68,7 @@ class SkyCalculator:
         return [
             {
                 "catalog_id": int(hip),
+                "name": STAR_NAMES.get(int(hip)),
                 "altitude": float(alt),
                 "azimuth": float(az),
                 "magnitude": float(mag),

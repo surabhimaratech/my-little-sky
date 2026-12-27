@@ -42,6 +42,18 @@ def test_observer_and_coordinate_ranges(sky):
     assert len(by_id(sky["stars"])) == len(sky["stars"])
 
 
+def test_named_stars(sky):
+    from astronomy import STAR_NAMES
+
+    stars = by_id(sky["stars"])
+    assert stars[11767]["name"] == "Polaris"
+    assert stars[32349]["name"] == "Sirius"
+    assert stars[24608]["name"] == "Capella"
+    assert STAR_NAMES[102098] == "Deneb"
+    assert STAR_NAMES[15863] == "Mirfak"
+    assert any(star["name"] is None for star in sky["stars"])
+
+
 def test_magnitude_filter(client, sky):
     bright = client.get(
         "/api/sky", params={"timestamp": FIXED_TIME, "limiting_magnitude": 2}
