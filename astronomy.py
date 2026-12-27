@@ -40,6 +40,19 @@ SOLAR_SYSTEM_OBJECTS = (
 )
 
 
+def sky_phase(sun_altitude: float) -> str:
+    """Classify illumination using geometric solar-center altitude."""
+    if sun_altitude >= 0:
+        return "daylight"
+    if sun_altitude >= -6:
+        return "civil_twilight"
+    if sun_altitude >= -12:
+        return "nautical_twilight"
+    if sun_altitude >= -18:
+        return "astronomical_twilight"
+    return "night"
+
+
 class SkyCalculator:
     def __init__(self, data_dir: Path = DATA_DIR):
         load = Loader(str(data_dir))
@@ -112,3 +125,10 @@ class SkyCalculator:
                     "azimuth": float(azimuth.degrees),
                 })
         return result
+
+
+    def illumination(self, timestamp: datetime, latitude: float, longitude: float) -> dict:
+        observer = self.observer_at(timestamp, latitude, longitude)
+        altitude, _, _ = observer.observe(self.ephemeris["sun"]).apparent().altaz()
+        sun_altitude = float(altitude.degrees)
+        return {"sun_altitude": sun_altitude, "phase": sky_phase(sun_altitude)}

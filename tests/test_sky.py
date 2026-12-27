@@ -108,6 +108,34 @@ def test_solar_system_positions(client, sky):
     assert faint_limit["solar_system"] == sky["solar_system"]
 
 
+@pytest.mark.parametrize(("altitude", "phase"), [
+    (0, "daylight"), (-0.01, "civil_twilight"), (-6, "civil_twilight"),
+    (-6.01, "nautical_twilight"), (-12, "nautical_twilight"),
+    (-12.01, "astronomical_twilight"), (-18, "astronomical_twilight"),
+    (-18.01, "night"),
+])
+def test_sky_phase_boundaries(altitude, phase):
+    from astronomy import sky_phase
+
+    assert sky_phase(altitude) == phase
+
+
+def test_solar_illumination(client, sky):
+    assert sky["illumination"]["phase"] == "night"
+    assert sky["illumination"]["sun_altitude"] == pytest.approx(-47.3544, abs=0.01)
+    for timestamp, phase in [
+        ("2026-12-26T20:00:00Z", "daylight"),
+        ("2026-12-27T01:15:00Z", "civil_twilight"),
+        ("2026-12-27T01:45:00Z", "nautical_twilight"),
+        ("2026-12-27T02:15:00Z", "astronomical_twilight"),
+    ]:
+        result = client.get("/api/sky", params={"timestamp": timestamp}).json()
+        assert result["illumination"]["phase"] == phase
+        assert -90 <= result["illumination"]["sun_altitude"] <= 90
+        # Daylight does not change the calculated geometric star list.
+        assert result["stars"]
+
+
 def test_fixed_time_determinism(client, sky):
     repeated = client.get("/api/sky", params={"timestamp": FIXED_TIME}).json()
     assert repeated == sky

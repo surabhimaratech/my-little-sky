@@ -58,6 +58,7 @@ def get_sky(
     try:
         stars = calculator.stars(observed_at, latitude, longitude, limiting_magnitude)
         solar_system = calculator.solar_system(observed_at, latitude, longitude)
+        illumination = calculator.illumination(observed_at, latitude, longitude)
     except EphemerisRangeError as exc:
         raise HTTPException(
             status_code=422,
@@ -69,4 +70,5 @@ def get_sky(
         "observer": {"latitude": latitude, "longitude": longitude},
         "stars": stars,
         "solar_system": solar_system,
+        "illumination": illumination,
     }
