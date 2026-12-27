@@ -43,21 +43,28 @@ Completed:
   settings and observation state survive opening and closing; toggling
   does not trigger a new astronomy request.
 
-**Next proposed step (awaiting approval):** Review the layout, then refine
-object/constellation details and responsive polish. Avoid changing astronomy
-calculations during UI-only work.
+- Celestial profiles for stars, planets, the Moon and curated constellation
+  figures. Shared editorial styling, educational notes, explained position
+  and magnitude values, geometric coverage and anchor status, and navigation
+  between plotted stars and their curated figures. No new calculations or
+  services have been introduced.
+
+**Next proposed step (awaiting approval):** Review the visual experience and
+finish responsive polish if necessary; then discuss the next astronomy
+milestone. The observation journal remains deferred.
 
 ### Last verification
 
-At the end of the collapsible-settings milestone, 27 backend tests and
-16 frontend tests passed; the production build succeeded and the live API
-responded. Headless Chromium smoke checks at desktop and simulated mobile
-sizes verified the panel toggle, wider sky, preserved projection aspect
-ratio, retained slider values and fixed observation time, no refetch on
-toggling, mobile layout without horizontal overflow, native desktop
-double-click fullscreen, mobile double-tap with viewport fallback and
-Escape to exit. Actual Mac/Safari or physical mobile device testing remains
-a local follow-up.
+At the end of the celestial-profile milestone, 27 backend tests and
+19 frontend tests passed; the production build succeeded and the live API
+responded. Headless Chromium checks exercised Betelgeuse, Orion, Saturn
+and Moon profiles on real fixed-time data, links between stars and figures,
+correct magnitude treatment, focus restoration and mobile layout without
+horizontal overflow. Opening profiles did not trigger an additional sky
+request. Desktop and mobile screenshots were inspected. The previous
+milestone verified native desktop double-click fullscreen and the mobile
+double-tap fallback. Actual Mac/Safari or physical mobile device testing
+remains a local follow-up.
 
 ## Future ideas — intentionally deferred
 

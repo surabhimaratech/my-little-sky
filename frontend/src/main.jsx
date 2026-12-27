@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { projectObjects, prominentLabels, projectConstellations, horizonY, compass } from "./projection.js";
 import { isDoubleTap } from "./fullscreen.js";
 import ConstellationLayer from "./ConstellationLayer.jsx";
+import { ConstellationProfile, ObjectProfile } from "./CelestialProfile.jsx";
+import { objectName, typeLabel } from "./profiles.js";
 import "./style.css";
 
 const observerZone = "America/Los_Angeles";
@@ -11,8 +13,6 @@ const phaseLabels = {
   nautical_twilight: "Nautical twilight", astronomical_twilight: "Astronomical twilight",
   night: "Night",
 };
-const objectName = object => object.name || `HIP ${object.catalog_id}`;
-const typeLabel = type => ({ star: "Star", planet: "Planet", moon: "Moon" })[type];
 const initialView = { azimuth: 270, altitude: 25, horizontalFov: 90, verticalFov: 55 };
 const localInputTime = () => {
   const now = new Date();
@@ -43,6 +43,8 @@ function App() {
   const [showConstellations, setShowConstellations] = useState(true);
   const [selectedPatternId, setSelectedPatternId] = useState(null);
   const skyStage = useRef(null);
+  const profileTitle = useRef(null);
+  const selectionTrigger = useRef(null);
   const lastTap = useRef(null);
   const touchStart = useRef(null);
   const lastTouchTime = useRef(-Infinity);
@@ -136,10 +138,33 @@ function App() {
   const patterns = useMemo(() => projectConstellations(data, view), [data, view]);
   const visiblePatterns = patterns.filter(pattern => pattern.segments.length > 0);
   const selectedPattern = showConstellations ? patterns.find(pattern => pattern.id === selectedPatternId) : null;
-  const selectPattern = id => {
+  function rememberSelectionTrigger() {
+    if (!document.activeElement?.closest(".celestial-profile")) {
+      selectionTrigger.current = document.activeElement;
+    }
+  }
+  function selectPattern(id) {
+    rememberSelectionTrigger();
+    setShowConstellations(true);
     setSelectedPatternId(id);
     setSelectedKey(null);
-  };
+  }
+  function selectObject(key) {
+    rememberSelectionTrigger();
+    setSelectedKey(key);
+    setSelectedPatternId(null);
+  }
+  function clearSelection() {
+    setSelectedKey(null);
+    setSelectedPatternId(null);
+    selectionTrigger.current?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (!fullscreen && (selectedKey || selectedPatternId) && profileTitle.current) {
+      profileTitle.current.focus({ preventScroll: true });
+      profileTitle.current.scrollIntoView({ block: "nearest" });
+    }
+  }, [selectedKey, selectedPatternId, fullscreen]);
   const starsInView = objects.filter(object => object.type === "star").length;
   const bodiesInView = objects.length - starsInView;
   const selected = objects.find(object => object.key === selectedKey);
@@ -226,7 +251,8 @@ function App() {
                   aria-label={`${objectName(object)}, ${typeLabel(object.type)}${isStar ? `, magnitude ${object.magnitude}` : ""}`}
                   title={objectName(object)}
                   style={{ left: (object.x * 100) + "%", top: (object.y * 100) + "%", "--dot": radius * 2 + "px" }}
-                  onClick={() => { setSelectedKey(object.key); setSelectedPatternId(null); }}>
+                  aria-pressed={selectedKey === object.key}
+                  onClick={() => selectObject(object.key)}>
                   {label && <span className={`object-label ${object.x > 0.72 ? "label-left" : ""}`}>{object.name}</span>}
                 </button>;
               })}
@@ -238,6 +264,10 @@ function App() {
             <div><strong>{data ? starsInView : "—"}</strong> stars in view <span>· {data ? bodiesInView : "—"} planets or Moon · {data ? data.stars.length : "—"} stars above horizon</span></div>
             <span>{observation || "Waiting for observation"}</span>
           </div>
+          {selected && <ObjectProfile object={selected} patterns={patterns} onSelectPattern={selectPattern}
+            onClose={clearSelection} titleRef={profileTitle} />}
+          {selectedPattern && <ConstellationProfile pattern={selectedPattern} objects={objects} limit={limit}
+            onSelectObject={selectObject} onClose={clearSelection} titleRef={profileTitle} />}
           <div className="overlay-controls">
             <div className="legend" aria-label="Object marker legend"><span><i className="legend-star" /> Star</span><span><i className="legend-planet" /> Planet</span><span><i className="legend-moon" /> Moon</span>{showConstellations && <span><i className="legend-line" /> Constellation</span>}</div>
             <label className="constellation-toggle"><input type="checkbox" checked={showConstellations} onChange={e => setShowConstellations(e.target.checked)} /> Show constellations</label>
@@ -249,26 +279,6 @@ function App() {
                 className={selectedPatternId === pattern.id ? "active" : ""}
                 onClick={() => selectPattern(pattern.id)}>{pattern.name}</button>)}</div> : <p className="hint">No lines from the eight curated figures in this window.</p>}
           </section>}
-          {selectedPattern && <section className="pattern-detail" aria-label={`${selectedPattern.name} details`}>
-            <div className="pattern-detail-header">
-              <div><p className="eyebrow">Constellation figure</p><h3>{selectedPattern.name}</h3><p>{selectedPattern.description}</p></div>
-              <button className="close" aria-label="Clear constellation selection" onClick={() => setSelectedPatternId(null)}>×</button>
-            </div>
-            <p className="member-count"><strong>{selectedPattern.visibleCount} / {selectedPattern.members.length}</strong> anchor stars inside the window</p>
-            <div className="member-grid">{selectedPattern.members.map(member =>
-              <div key={member.catalog_id} className="member">
-                <span>{member.name || `HIP ${member.catalog_id}`}<small>HIP {member.catalog_id}</small></span>
-                <span className={member.inView ? "member-in-view" : ""}>{member.inView ? "In window" : member.altitude < 0 ? "Below horizon" : "Outside window"}</span>
-              </div>)}</div>
-            <p className="hint">Anchor counts are geometric, even when a star is fainter than the chosen magnitude limit.</p>
-          </section>}
-          {selected && <div className="star-detail">
-            <div><p className="eyebrow">{typeLabel(selected.type)}</p><h3>{objectName(selected)}</h3>{selected.type === "star" && selected.name && <span>HIP {selected.catalog_id}</span>}</div>
-            <div><span>Altitude</span><strong>{selected.altitude.toFixed(2)}°</strong></div>
-            <div><span>Azimuth</span><strong>{selected.azimuth.toFixed(2)}°</strong></div>
-            {selected.type === "star" && <div><span>Magnitude</span><strong>{selected.magnitude.toFixed(2)}</strong></div>}
-            <button className="close" aria-label="Clear object selection" onClick={() => setSelectedKey(null)}>×</button>
-          </div>}
           <p className="note">Calculated positions, not a photograph. Marker sizes, Moon appearance and sky color are illustrative. Weather, glare, obstructions and atmospheric refraction are not modeled.</p>
         </div>
       </section>

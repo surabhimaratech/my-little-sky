@@ -138,6 +138,34 @@ its name below the view to inspect its constituent anchor stars. The
 in-window count is geometric, not a guarantee of naked-eye visibility.
 All eight definitions are in `constellations.py`.
 
+## Celestial profiles
+
+Select a plotted star, planet or Moon marker, or a constellation figure, to
+open a profile directly beneath the sky. Object profiles show calculated
+altitude and azimuth, and stars also show their catalog visual magnitude
+and Hipparcos identifier. Educational notes are hand-authored for a small
+set of familiar stars and the six solar-system objects; other stars have
+a generic catalog explanation. No distance, temperature, lunar phase,
+planet magnitude or physical size is inferred from these notes.
+
+A star links to the curated figures it anchors (not all official
+constellations it may belong to). A figure profile shows the geometric
+anchor count, catalog magnitudes and whether each anchor is plotted,
+outside the window, below the horizon or in the window but too faint for
+the selected limit. Plotted anchors link back to their star profile.
+Selecting an object never requests additional astronomical data. In
+fullscreen, the selection is retained and its profile is shown on exit.
+
+Educational note references (NASA Science):
+
+- [Solar system planets](https://science.nasa.gov/solar-system/planets/)
+- [Saturn](https://science.nasa.gov/saturn/facts/)
+- [The North Star](https://science.nasa.gov/solar-system/skywatching/what-is-the-north-star-and-how-do-you-find-it/)
+- [Betelgeuse](https://science.nasa.gov/universe/what-is-betelgeuse-inside-the-strange-volatile-star/)
+- [Rigel](https://science.nasa.gov/image-article/apod-2023-april-7-rigel-wide/)
+- [The Summer Triangle](https://science.nasa.gov/solar-system/skywatching/night-sky-network/summer-triangle-corner-altair/)
+
+
 ## Tests
 
 ```sh
