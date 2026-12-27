@@ -1,0 +1,111 @@
+from datetime import datetime, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from main import app
+
+FIXED_TIME = "2026-12-27T05:00:00Z"  # 9 pm PST on December 26
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="module")
+def sky(client):
+    response = client.get("/api/sky", params={"timestamp": FIXED_TIME})
+    assert response.status_code == 200
+    return response.json()
+
+
+def by_id(stars):
+    return {star["catalog_id"]: star for star in stars}
+
+
+def test_home_redirects_to_docs(client):
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
+    assert client.get("/").status_code == 200
+
+
+def test_observer_and_coordinate_ranges(sky):
+    assert sky["timestamp"] == FIXED_TIME
+    assert sky["observer"] == {"latitude": 37.59, "longitude": -122.02}
+    assert len(sky["stars"]) > 100
+    assert all(0 <= star["altitude"] <= 90 for star in sky["stars"])
+    assert all(0 <= star["azimuth"] < 360 for star in sky["stars"])
+    assert len(by_id(sky["stars"])) == len(sky["stars"])
+
+
+def test_magnitude_filter(client, sky):
+    bright = client.get(
+        "/api/sky", params={"timestamp": FIXED_TIME, "limiting_magnitude": 2}
+    ).json()["stars"]
+    assert all(star["magnitude"] <= 4.5 for star in sky["stars"])
+    assert bright
+    assert all(star["magnitude"] <= 2 for star in bright)
+    assert set(by_id(bright)) < set(by_id(sky["stars"]))
+    assert client.get("/api/sky", params={
+        "timestamp": FIXED_TIME, "limiting_magnitude": -3,
+    }).json()["stars"] == []
+
+
+def test_horizon_filter(client, sky):
+    # Polaris is always above the ideal horizon in Union City.
+    # Acrux, at about -63 degrees declination, never rises here.
+    northern_stars = by_id(sky["stars"])
+    assert 11767 in northern_stars
+    assert 60718 not in northern_stars
+
+    # With a southern observer the visibility reverses.
+    southern = client.get("/api/sky", params={
+        "timestamp": FIXED_TIME, "latitude": -37.59,
+    }).json()["stars"]
+    assert 60718 in by_id(southern)
+    assert 11767 not in by_id(southern)
+
+
+def test_fixed_time_determinism(client, sky):
+    repeated = client.get("/api/sky", params={"timestamp": FIXED_TIME}).json()
+    assert repeated == sky
+    polaris = by_id(sky["stars"])[11767]
+    assert polaris["altitude"] == pytest.approx(37.59, abs=1)
+    assert min(polaris["azimuth"], 360 - polaris["azimuth"]) < 1
+    # A tighter regression check for the fixed timestamp; tolerate small
+    # updates to Earth orientation models in later Skyfield releases.
+    assert polaris["altitude"] == pytest.approx(38.2081, abs=0.01)
+    sirius = by_id(sky["stars"])[32349]
+    assert sirius["altitude"] == pytest.approx(16.3643, abs=0.01)
+    assert sirius["azimuth"] == pytest.approx(127.2423, abs=0.01)
+
+    # The exact same instant supplied with a local time zone offset.
+    local = client.get("/api/sky", params={
+        "timestamp": "2026-12-26T21:00:00-08:00",
+    }).json()
+    assert local == sky
+
+
+def test_time_default(client):
+    before = datetime.now(timezone.utc)
+    response = client.get("/api/sky")
+    after = datetime.now(timezone.utc)
+    assert response.status_code == 200
+    timestamp = datetime.fromisoformat(response.json()["timestamp"])
+    assert before <= timestamp <= after
+
+
+@pytest.mark.parametrize("params", [
+    {"latitude": 91},
+    {"longitude": -181},
+    {"timestamp": "2026-12-27T05:00:00"},
+    {"timestamp": "not-a-date"},
+    {"timestamp": "2200-01-01T00:00:00Z"},
+    {"timestamp": "2200-01-01T00:00:00Z", "limiting_magnitude": -3},
+    {"limiting_magnitude": "nan"},
+])
+def test_invalid_parameters(client, params):
+    assert client.get("/api/sky", params=params).status_code == 422
