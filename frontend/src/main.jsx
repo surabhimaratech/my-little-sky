@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { projectObjects, prominentLabels, horizonY, compass } from "./projection.js";
+import { projectObjects, prominentLabels, projectConstellations, horizonY, compass } from "./projection.js";
+import ConstellationLayer from "./ConstellationLayer.jsx";
 import "./style.css";
 
 const observerZone = "America/Los_Angeles";
@@ -37,6 +38,7 @@ function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedKey, setSelectedKey] = useState(null);
+  const [showConstellations, setShowConstellations] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,6 +65,7 @@ function App() {
 
   const objects = useMemo(() => projectObjects(data, view), [data, view]);
   const labels = useMemo(() => prominentLabels(objects), [objects]);
+  const patterns = useMemo(() => projectConstellations(data, view), [data, view]);
   const starsInView = objects.filter(object => object.type === "star").length;
   const bodiesInView = objects.length - starsInView;
   const selected = objects.find(object => object.key === selectedKey);
@@ -98,6 +101,7 @@ function App() {
           <div className={`sky-window ${phase || ""}`} style={{ aspectRatio: aspect, width: `min(100%, ${aspect * 560}px)` }} aria-label="Projected celestial object positions in your window">
             <div className="crosshair" aria-hidden="true" />
             {horizon >= 0 && horizon <= 1 && <div className="horizon" style={{ top: (horizon * 100) + "%" }}><span>Ideal horizon</span></div>}
+            {showConstellations && <ConstellationLayer patterns={patterns} />}
             {objects.map(object => {
               const isStar = object.type === "star";
               const radius = isStar ? Math.max(1, Math.min(4, 3.2 - 0.48 * object.magnitude)) : object.type === "moon" ? 6 : 4;
@@ -117,7 +121,10 @@ function App() {
             <div><strong>{data ? starsInView : "—"}</strong> stars in view <span>· {data ? bodiesInView : "—"} planets or Moon · {data ? data.stars.length : "—"} stars above horizon</span></div>
             <span>{observation || "Waiting for observation"}</span>
           </div>
-          <div className="legend" aria-label="Object marker legend"><span><i className="legend-star" /> Star</span><span><i className="legend-planet" /> Planet</span><span><i className="legend-moon" /> Moon</span></div>
+          <div className="overlay-controls">
+            <div className="legend" aria-label="Object marker legend"><span><i className="legend-star" /> Star</span><span><i className="legend-planet" /> Planet</span><span><i className="legend-moon" /> Moon</span>{showConstellations && <span><i className="legend-line" /> Constellation</span>}</div>
+            <label className="constellation-toggle"><input type="checkbox" checked={showConstellations} onChange={e => setShowConstellations(e.target.checked)} /> Show constellations</label>
+          </div>
           {selected && <div className="star-detail">
             <div><p className="eyebrow">{typeLabel(selected.type)}</p><h3>{objectName(selected)}</h3>{selected.type === "star" && selected.name && <span>HIP {selected.catalog_id}</span>}</div>
             <div><span>Altitude</span><strong>{selected.altitude.toFixed(2)}°</strong></div>
