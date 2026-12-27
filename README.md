@@ -1,20 +1,23 @@
-# My Little Sky — astronomy backend
+# My Little Sky
 
-Milestone 1: compute the stars above the ideal horizon at a given time and location.
-No frontend, database, or external API calls per sky request.
+Milestone 1 computes real star positions. Milestone 2 adds a small React sky view through an adjustable rectangular window. No database or external API calls per sky request.
 
 ## Run locally
 
-Use Python 3.10+ (tested on Python 3.12). From the project directory on macOS or Linux:
+Use Python 3.10+ (tested on Python 3.12) and Node.js 20.19+ or 22.12+ (tested on Node 24). From the project directory on macOS or Linux:
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
-python -m uvicorn main:app --reload
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m uvicorn main:app --reload --port 5205
 ```
 
-Open http://127.0.0.1:8000/ in your browser; the root URL redirects to the interactive API documentation at /docs. For live sky JSON, open http://127.0.0.1:8000/api/sky. This milestone is backend-only, so there is no visual sky map yet.
+Open http://127.0.0.1:5205/ for the window sky map. FastAPI serves the compiled React build at /view/; /docs remains the interactive API documentation and /api/sky returns JSON. If you skip building the frontend, the root redirects to /docs as before. Rebuild after changing frontend source files; restart the backend after the first build.
+
+For frontend development with automatic refresh, start the backend on port 5205, then run `npm --prefix frontend run dev` in a second terminal and open http://localhost:5206/view/.
 
 On the first startup Skyfield downloads and caches two files in `data/`:
 
@@ -56,8 +59,8 @@ All query parameters are optional:
 | limiting_magnitude | 4.5 | Maximum visual magnitude (smaller numbers are brighter) |
 
 ```sh
-curl 'http://127.0.0.1:8000/api/sky'
-curl 'http://127.0.0.1:8000/api/sky?timestamp=2026-12-27T05:00:00Z&limiting_magnitude=2'
+curl 'http://127.0.0.1:5205/api/sky'
+curl 'http://127.0.0.1:5205/api/sky?timestamp=2026-12-27T05:00:00Z&limiting_magnitude=2'
 ```
 
 The endpoint accepts explicit timezone offsets and normalizes the response
@@ -83,19 +86,26 @@ All candidate stars are calculated as one array rather than one at a time.
 The output is a geometric visibility prediction, not a guarantee that
 you can see the stars with your eyes. This milestone assumes sea-level
 observer elevation, an unobstructed ideal horizon and no atmospheric
-refraction; daylight, clouds, light pollution, terrain, and the actual
-window's direction and field of view are deliberately not modeled.
+refraction; daylight, clouds, light pollution, and terrain are deliberately not modeled.
+
+## Window projection
+
+The frontend uses the unmodified altitude and azimuth from the API. Each star is converted to a 3D unit vector in the local east/north/up frame. The dot products against the window's forward, right and up directions give camera coordinates. Dividing right and up by forward depth, then normalizing by the tangent of half the horizontal and vertical field of view, gives a rectilinear perspective projection. Stars behind the window or outside either field of view are not rendered. The preview's aspect ratio follows the two viewing angles.
+
+The default direction (west, 270°), elevation (25°), and field of view (90° × 55°) are illustrative, not measurements of your real window. Set these controls to your actual window. The star dots represent brightness approximately, not physical angular sizes. This milestone does not include planets, constellations, or star names.
 
 ## Tests
 
 ```sh
 python -m pytest -q
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
 Tests use the real astronomy datasets (downloaded once if needed) and
 exercise the API, the default location and current time, coordinate bounds,
 horizon and magnitude filters, invalid inputs and repeated calculations at
-a fixed UTC timestamp. Polaris and Acrux provide hemisphere sanity checks.
+a fixed UTC timestamp. Polaris and Acrux provide hemisphere sanity checks. Frontend tests exercise the perspective projection, angle wraparound, field-of-view clipping, and horizon.
 
 ## Project layout
 
@@ -105,6 +115,7 @@ astronomy.py            Dataset loading and Skyfield calculations
 requirements.txt        Runtime dependencies
 requirements-dev.txt    Test dependencies
 tests/test_sky.py        API and astronomy tests
+frontend/               React window sky view and projection tests
 data/                   Download cache (ignored by Git)
 ```
 

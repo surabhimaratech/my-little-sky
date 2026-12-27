@@ -2,9 +2,11 @@
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime
 from skyfield.errors import EphemerisRangeError
 
@@ -30,10 +32,17 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="My Little Sky", lifespan=lifespan)
 
 
+# The React build is optional: the backend remains runnable on its own.
+FRONTEND_DIST = Path(__file__).resolve().parent / "frontend" / "dist"
+if FRONTEND_DIST.is_dir():
+    app.mount("/view", StaticFiles(directory=FRONTEND_DIST, html=True), name="sky-view")
+
+
 @app.get("/", include_in_schema=False)
 def home():
-    """Open the interactive API docs when visiting the root URL."""
-    return RedirectResponse(url="/docs")
+    """Open the sky view when built, or the API docs otherwise."""
+    target = "/view/" if any(route.name == "sky-view" for route in app.routes) else "/docs"
+    return RedirectResponse(url=target)
 
 
 @app.get("/api/sky")

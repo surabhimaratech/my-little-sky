@@ -25,10 +25,11 @@ def by_id(stars):
     return {star["catalog_id"]: star for star in stars}
 
 
-def test_home_redirects_to_docs(client):
+def test_home_redirects_to_available_view(client):
     response = client.get("/", follow_redirects=False)
     assert response.status_code == 307
-    assert response.headers["location"] == "/docs"
+    expected = "/view/" if any(route.name == "sky-view" for route in app.routes) else "/docs"
+    assert response.headers["location"] == expected
     assert client.get("/").status_code == 200
 
 
