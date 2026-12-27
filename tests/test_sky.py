@@ -82,6 +82,32 @@ def test_horizon_filter(client, sky):
     assert 11767 not in by_id(southern)
 
 
+def test_solar_system_positions(client, sky):
+    objects = {body["id"]: body for body in sky["solar_system"]}
+    assert set(objects) == {"jupiter", "saturn", "moon"}
+    assert objects["moon"]["type"] == "moon"
+    assert objects["saturn"]["altitude"] == pytest.approx(37.9813, abs=0.01)
+    assert objects["saturn"]["azimuth"] == pytest.approx(234.9638, abs=0.01)
+    assert objects["moon"]["altitude"] == pytest.approx(5.4778, abs=0.01)
+    assert objects["moon"]["azimuth"] == pytest.approx(75.9370, abs=0.01)
+    morning = client.get("/api/sky", params={
+        "timestamp": "2026-12-27T16:00:00Z",
+    }).json()["solar_system"]
+    assert set(body["id"] for body in morning) == {
+        "mercury", "venus", "mars", "jupiter", "moon",
+    }
+    for body in [*objects.values(), *morning]:
+        assert 0 <= body["altitude"] <= 90
+        assert 0 <= body["azimuth"] < 360
+
+    # Visual magnitude is a star catalog filter, not a planet/Moon filter.
+    faint_limit = client.get("/api/sky", params={
+        "timestamp": FIXED_TIME, "limiting_magnitude": -3,
+    }).json()
+    assert not faint_limit["stars"]
+    assert faint_limit["solar_system"] == sky["solar_system"]
+
+
 def test_fixed_time_determinism(client, sky):
     repeated = client.get("/api/sky", params={"timestamp": FIXED_TIME}).json()
     assert repeated == sky

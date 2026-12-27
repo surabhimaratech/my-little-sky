@@ -27,6 +27,19 @@ STAR_NAMES.update({
 })
 
 
+# DE421 has the centers of Mercury, Venus and the Moon; for Mars, Jupiter
+# and Saturn it provides the planetary-system barycenters, a negligible
+# distinction for naked-eye sky viewing.
+SOLAR_SYSTEM_OBJECTS = (
+    ("mercury", "Mercury", "planet", "mercury"),
+    ("venus", "Venus", "planet", "venus"),
+    ("mars", "Mars", "planet", "mars barycenter"),
+    ("jupiter", "Jupiter", "planet", "jupiter barycenter"),
+    ("saturn", "Saturn", "planet", "saturn barycenter"),
+    ("moon", "Moon", "moon", "moon"),
+)
+
+
 class SkyCalculator:
     def __init__(self, data_dir: Path = DATA_DIR):
         load = Loader(str(data_dir))
@@ -48,13 +61,16 @@ class SkyCalculator:
             subset=["ra_hours", "dec_degrees", "magnitude"]
         )
 
+    def observer_at(self, timestamp: datetime, latitude: float, longitude: float):
+        time = self.timescale.from_datetime(timestamp)
+        observer = self.ephemeris["earth"] + wgs84.latlon(latitude, longitude)
+        return observer.at(time)
+
     def stars(
         self, timestamp: datetime, latitude: float, longitude: float,
         limiting_magnitude: float,
     ) -> list[dict]:
-        time = self.timescale.from_datetime(timestamp)
-        observer = self.ephemeris["earth"] + wgs84.latlon(latitude, longitude)
-        observer_at_time = observer.at(time)
+        observer_at_time = self.observer_at(timestamp, latitude, longitude)
 
         candidates = self.catalog[self.catalog.magnitude <= limiting_magnitude]
         if candidates.empty:
@@ -79,3 +95,20 @@ class SkyCalculator:
             )
             if alt >= 0.0
         ]
+
+
+    def solar_system(self, timestamp: datetime, latitude: float, longitude: float) -> list[dict]:
+        """Return the apparent positions of five naked-eye planets and the Moon."""
+        observer = self.observer_at(timestamp, latitude, longitude)
+        result = []
+        for object_id, name, kind, target in SOLAR_SYSTEM_OBJECTS:
+            altitude, azimuth, _ = observer.observe(self.ephemeris[target]).apparent().altaz()
+            if altitude.degrees >= 0:
+                result.append({
+                    "id": object_id,
+                    "name": name,
+                    "type": kind,
+                    "altitude": float(altitude.degrees),
+                    "azimuth": float(azimuth.degrees),
+                })
+        return result

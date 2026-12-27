@@ -54,10 +54,10 @@ def get_sky(
     limiting_magnitude: float = Query(DEFAULT_LIMITING_MAGNITUDE, allow_inf_nan=False),
 ):
     observed_at = (timestamp or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    calculator = request.app.state.calculator
     try:
-        stars = request.app.state.calculator.stars(
-            observed_at, latitude, longitude, limiting_magnitude
-        )
+        stars = calculator.stars(observed_at, latitude, longitude, limiting_magnitude)
+        solar_system = calculator.solar_system(observed_at, latitude, longitude)
     except EphemerisRangeError as exc:
         raise HTTPException(
             status_code=422,
@@ -68,4 +68,5 @@ def get_sky(
         "timestamp": observed_at.isoformat().replace("+00:00", "Z"),
         "observer": {"latitude": latitude, "longitude": longitude},
         "stars": stars,
+        "solar_system": solar_system,
     }
