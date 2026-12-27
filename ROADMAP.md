@@ -38,22 +38,26 @@ Completed:
   The original angular field of view and projection aspect ratio are
   preserved.
 
-**Next proposed step (awaiting approval):** Make window settings collapsible
-while keeping the current settings and observation state intact. Keep all
-controls accessible, including on mobile. Then review the layout before
-moving on to smaller improvements to object/constellation details and
-responsive polish. Avoid changing astronomy calculations during UI-only work.
+- Collapsible window settings, closed by default. A header toggle opens
+  the panel beside the sky on desktop and above it on mobile. All current
+  settings and observation state survive opening and closing; toggling
+  does not trigger a new astronomy request.
+
+**Next proposed step (awaiting approval):** Review the layout, then refine
+object/constellation details and responsive polish. Avoid changing astronomy
+calculations during UI-only work.
 
 ### Last verification
 
-At the end of the fullscreen milestone, 27 backend tests and 16 frontend
-tests passed; the production build succeeded and the live API responded.
-The GitHub main branch was verified at commit
-`6081961f1e52dfe34c668d57c4b0f6a0145f2ccf`.
-Interactive fullscreen/browser verification was blocked by a missing
-Chromium executable in the remote environment. Verify double-click,
-double-tap, fullscreen exit, desktop/mobile layout and aspect ratio in
-the local browser before considering the interaction fully validated.
+At the end of the collapsible-settings milestone, 27 backend tests and
+16 frontend tests passed; the production build succeeded and the live API
+responded. Headless Chromium smoke checks at desktop and simulated mobile
+sizes verified the panel toggle, wider sky, preserved projection aspect
+ratio, retained slider values and fixed observation time, no refetch on
+toggling, mobile layout without horizontal overflow, native desktop
+double-click fullscreen, mobile double-tap with viewport fallback and
+Escape to exit. Actual Mac/Safari or physical mobile device testing remains
+a local follow-up.
 
 ## Future ideas — intentionally deferred
 

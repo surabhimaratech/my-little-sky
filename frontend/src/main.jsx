@@ -33,6 +33,7 @@ function Slider({ label, value, min, max, step = 1, onChange, suffix = "°", dis
 function App() {
   const [view, setView] = useState(initialView);
   const [limit, setLimit] = useState(4.5);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [live, setLive] = useState(true);
   const [localTime, setLocalTime] = useState(localInputTime);
   const [data, setData] = useState(null);
@@ -156,9 +157,39 @@ function App() {
     <main className="shell">
       <header className="header">
         <div className="brand"><span className="brand-star" aria-hidden="true">✦</span><div><h1>My Little Sky</h1><p>Union City, California</p></div></div>
-        <a className="api-link" href="/docs">API docs ↗</a>
+        <div className="header-actions">
+          <button type="button" className="settings-toggle" aria-expanded={settingsOpen}
+            aria-controls="window-settings" onClick={() => setSettingsOpen(open => !open)}>
+            Window settings <span aria-hidden="true">{settingsOpen ? "▴" : "▾"}</span>
+          </button>
+          <a className="api-link" href="/docs">API docs ↗</a>
+        </div>
       </header>
-      <section className="dashboard">
+      <section className={`dashboard ${settingsOpen ? "settings-open" : "settings-closed"}`}>
+        <aside id="window-settings" className="settings" aria-label="Window settings" hidden={!settingsOpen}>
+          <div className="section-head"><h2>Window settings</h2><button className="text-button" onClick={() => setView(initialView)}>Reset</button></div>
+          <div className="directions" aria-label="Quick window direction">
+            {[["N",0],["E",90],["S",180],["W",270]].map(([name, value]) =>
+              <button key={name} className={view.azimuth === value ? "active" : ""} aria-pressed={view.azimuth === value} onClick={() => update("azimuth", value)}>{name}</button>)}
+          </div>
+          <Slider label="Facing direction" min={0} max={359} value={view.azimuth} display={`${view.azimuth}° ${compass(view.azimuth)}`} onChange={v => update("azimuth", v)} />
+          <Slider label="Look up angle" min={0} max={90} value={view.altitude} onChange={v => update("altitude", v)} />
+          <div className="rule" />
+          <Slider label="Horizontal field of view" min={10} max={140} value={view.horizontalFov} onChange={v => update("horizontalFov", v)} />
+          <Slider label="Vertical field of view" min={10} max={120} value={view.verticalFov} onChange={v => update("verticalFov", v)} />
+          <div className="rule" />
+          <Slider label="Star magnitude limit" min={1} max={6.5} step={0.5} suffix="" value={limit} onChange={setLimit} />
+          <p className="hint">Higher values include fainter stars. Does not filter the Moon or planets.</p>
+          <div className="rule" />
+          <h2>Observation time</h2>
+          <div className="time-toggle">
+            <button className={live ? "active" : ""} aria-pressed={live} onClick={() => setLive(true)}>Now</button>
+            <button className={!live ? "active" : ""} aria-pressed={!live} onClick={() => { if (live) setLocalTime(localInputTime()); setLive(false); }}>Choose time</button>
+          </div>
+          {!live && <label className="date-label">Date and time (browser local time)<input type="datetime-local" value={localTime} onChange={e => { if (e.target.value) setLocalTime(e.target.value); }} /></label>}
+          {live && <p className="hint">Refreshes every 30 seconds.</p>}
+          <p className="hint">37.59° N · 122.02° W</p>
+        </aside>
         <div className="sky-panel">
           <div className="sky-header">
             <div><p className="eyebrow">Your window</p><h2>{compass(view.azimuth)} · {view.azimuth}°</h2></div>
@@ -240,30 +271,6 @@ function App() {
           </div>}
           <p className="note">Calculated positions, not a photograph. Marker sizes, Moon appearance and sky color are illustrative. Weather, glare, obstructions and atmospheric refraction are not modeled.</p>
         </div>
-        <aside className="settings">
-          <div className="section-head"><h2>Window settings</h2><button className="text-button" onClick={() => setView(initialView)}>Reset</button></div>
-          <div className="directions" aria-label="Quick window direction">
-            {[["N",0],["E",90],["S",180],["W",270]].map(([name, value]) =>
-              <button key={name} className={view.azimuth === value ? "active" : ""} aria-pressed={view.azimuth === value} onClick={() => update("azimuth", value)}>{name}</button>)}
-          </div>
-          <Slider label="Facing direction" min={0} max={359} value={view.azimuth} display={`${view.azimuth}° ${compass(view.azimuth)}`} onChange={v => update("azimuth", v)} />
-          <Slider label="Look up angle" min={0} max={90} value={view.altitude} onChange={v => update("altitude", v)} />
-          <div className="rule" />
-          <Slider label="Horizontal field of view" min={10} max={140} value={view.horizontalFov} onChange={v => update("horizontalFov", v)} />
-          <Slider label="Vertical field of view" min={10} max={120} value={view.verticalFov} onChange={v => update("verticalFov", v)} />
-          <div className="rule" />
-          <Slider label="Star magnitude limit" min={1} max={6.5} step={0.5} suffix="" value={limit} onChange={setLimit} />
-          <p className="hint">Higher values include fainter stars. Does not filter the Moon or planets.</p>
-          <div className="rule" />
-          <h2>Observation time</h2>
-          <div className="time-toggle">
-            <button className={live ? "active" : ""} aria-pressed={live} onClick={() => setLive(true)}>Now</button>
-            <button className={!live ? "active" : ""} aria-pressed={!live} onClick={() => { if (live) setLocalTime(localInputTime()); setLive(false); }}>Choose time</button>
-          </div>
-          {!live && <label className="date-label">Date and time (browser local time)<input type="datetime-local" value={localTime} onChange={e => { if (e.target.value) setLocalTime(e.target.value); }} /></label>}
-          {live && <p className="hint">Refreshes every 30 seconds.</p>}
-          <p className="hint">37.59° N · 122.02° W</p>
-        </aside>
       </section>
     </main>
   );
