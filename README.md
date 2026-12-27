@@ -1,6 +1,6 @@
 # My Little Sky
 
-Milestone 1 computes real star positions. Milestone 2 adds a small React sky view through an adjustable rectangular window. No database or external API calls per sky request.
+Milestone 1 computes real star positions. Milestone 2 adds a small React sky view through an adjustable rectangular window. Milestone 3 identifies common stars, the Moon and five naked-eye planets, and adds solar-altitude illumination. No database or external API calls per sky request.
 
 ## Run locally
 
@@ -45,9 +45,16 @@ incomplete file and try again.
 ## API
 
 `GET /api/sky` returns JSON with the UTC observation timestamp, observer
-latitude and longitude in degrees, and a list of stars. Each star includes
-its integer Hipparcos catalog ID, altitude and azimuth in degrees, and
-catalog visual magnitude.
+latitude and longitude in degrees, plus three fields:
+
+- `stars`: Hipparcos ID, optional common name (`null` when unavailable),
+  altitude and azimuth in degrees, and catalog visual magnitude.
+- `solar_system`: the Moon and Mercury, Venus, Mars, Jupiter and Saturn
+  when their apparent centers are above the ideal horizon. Each entry has
+  a stable string `id`, `name`, `type` (`planet` or `moon`), altitude and azimuth.
+- `illumination`: apparent geometric `sun_altitude` in degrees and
+  `phase` (`daylight`, `civil_twilight`, `nautical_twilight`,
+  `astronomical_twilight`, or `night`).
 
 All query parameters are optional:
 
@@ -56,7 +63,7 @@ All query parameters are optional:
 | timestamp | Current UTC time | ISO 8601 timestamp with an explicit timezone, e.g. 2026-12-27T05:00:00Z |
 | latitude | 37.59 | Observer latitude, -90 to 90 degrees |
 | longitude | -122.02 | Observer longitude, -180 to 180 degrees (east positive) |
-| limiting_magnitude | 4.5 | Maximum visual magnitude (smaller numbers are brighter) |
+| limiting_magnitude | 4.5 | Maximum stellar visual magnitude (smaller numbers are brighter; planets and Moon are not filtered by it) |
 
 ```sh
 curl 'http://127.0.0.1:5205/api/sky'
@@ -86,13 +93,17 @@ All candidate stars are calculated as one array rather than one at a time.
 The output is a geometric visibility prediction, not a guarantee that
 you can see the stars with your eyes. This milestone assumes sea-level
 observer elevation, an unobstructed ideal horizon and no atmospheric
-refraction; daylight, clouds, light pollution, and terrain are deliberately not modeled.
+refraction. Cloud cover, glare, light pollution, and terrain are not modeled.
+Solar altitude classifies illumination geometrically (0°, −6°, −12°, −18°
+thresholds); the app does not predict naked-eye visibility or use the
+refracted sunrise/sunset threshold. Stars and planets may be geometrically
+above the horizon even in daylight.
 
 ## Window projection
 
 The frontend uses the unmodified altitude and azimuth from the API. Each star is converted to a 3D unit vector in the local east/north/up frame. The dot products against the window's forward, right and up directions give camera coordinates. Dividing right and up by forward depth, then normalizing by the tangent of half the horizontal and vertical field of view, gives a rectilinear perspective projection. Stars behind the window or outside either field of view are not rendered. The preview's aspect ratio follows the two viewing angles.
 
-The default direction (west, 270°), elevation (25°), and field of view (90° × 55°) are illustrative, not measurements of your real window. Set these controls to your actual window. The star dots represent brightness approximately, not physical angular sizes. This milestone does not include planets, constellations, or star names.
+The default direction (west, 270°), elevation (25°), and field of view (90° × 55°) are illustrative, not measurements of your real window. Set these controls to your actual window. Star dots represent brightness approximately, not physical angular sizes. The frontend uses the same projection for planets and the Moon, and distinguishes them with schematic markers (not actual size or lunar phase). Select any object for its coordinates. Common star names come from Skyfield's bundled `named_stars` dictionary, with preferred aliases for duplicate HIP entries. Labels prioritize planets and the Moon, followed by a limited set of prominent named stars, avoiding nearby label collisions. Other stars remain identifiable by catalog ID. No constellations or lunar phase calculations yet.
 
 ## Tests
 
@@ -105,7 +116,7 @@ npm --prefix frontend run build
 Tests use the real astronomy datasets (downloaded once if needed) and
 exercise the API, the default location and current time, coordinate bounds,
 horizon and magnitude filters, invalid inputs and repeated calculations at
-a fixed UTC timestamp. Polaris and Acrux provide hemisphere sanity checks. Frontend tests exercise the perspective projection, angle wraparound, field-of-view clipping, and horizon.
+a fixed UTC timestamp. Polaris and Acrux provide hemisphere sanity checks. Additional tests cover common names, solar-system positions and horizon visibility, and twilight boundaries. Frontend tests exercise the perspective projection, angle wraparound, field-of-view clipping, horizon, object identity and label priority.
 
 ## Project layout
 
